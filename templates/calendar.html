@@ -1,0 +1,584 @@
+{% extends "base.html" %}
+{% block title %}Jakhade Trading Console — Calendar{% endblock %}
+{% block page_title %}Economic Calendar{% endblock %}
+
+{% block extra_styles %}
+<style>
+/* ═══════════════════════════════════════════════════════════
+   CALENDAR PAGE STYLES
+═══════════════════════════════════════════════════════════ */
+
+.cal-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.cal-nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cal-nav-btn {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 6px 14px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 11px;
+  transition: all 0.15s;
+}
+.cal-nav-btn:hover { border-color: var(--green); color: var(--green-light); }
+.cal-month-label {
+  font-family: var(--serif);
+  font-size: 18px;
+  color: var(--cream);
+  min-width: 180px;
+  text-align: center;
+}
+
+/* ── Filter chips ── */
+.cal-filters {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.cal-chip {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--bg-card);
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: all 0.15s;
+  user-select: none;
+}
+.cal-chip:hover { border-color: var(--text-dim); color: var(--text); }
+.cal-chip.active { border-color: var(--green); color: var(--green-light); background: var(--green-glow); }
+
+/* ── Calendar grid ── */
+.cal-grid-wrap {
+  margin-bottom: 16px;
+}
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.cal-hdr {
+  background: var(--bg-panel);
+  padding: 8px 0;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--text-dim);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+.cal-cell {
+  background: var(--bg-card);
+  min-height: 60px;
+  padding: 4px 6px;
+  cursor: pointer;
+  transition: background 0.12s;
+  position: relative;
+}
+.cal-cell:hover { background: var(--bg-hover); }
+.cal-cell.today {
+  box-shadow: inset 0 0 0 2px var(--green);
+}
+.cal-cell.dimmed { opacity: 0.3; }
+.cal-cell.selected { background: var(--green-glow); }
+.cal-cell.empty { cursor: default; }
+.cal-cell.empty:hover { background: var(--bg-card); }
+
+.cal-day-num {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text);
+  font-weight: 500;
+}
+.cal-cell.today .cal-day-num { color: var(--green-light); font-weight: 700; }
+
+.cal-dots {
+  display: flex;
+  gap: 3px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+.cal-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.cal-dot.central_bank { background: var(--red); }
+.cal-dot.economic_data { background: var(--amber); }
+.cal-dot.earnings { background: var(--blue); }
+.cal-dot.expiry { background: var(--purple); }
+.cal-dot.custom { background: var(--green-light); }
+.cal-dot.holiday { background: var(--cream); }
+
+/* ── Events list ── */
+.cal-events-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.cal-events-title {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+
+.cal-event-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cal-event-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  transition: border-color 0.15s;
+}
+.cal-event-item:hover { border-color: var(--border-hi); }
+
+.cal-importance {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-top: 4px;
+  flex-shrink: 0;
+}
+.cal-importance.high { background: var(--red); }
+.cal-importance.medium { background: var(--amber); }
+.cal-importance.low { background: var(--text-dim); }
+
+.cal-event-body { flex: 1; }
+.cal-event-title {
+  font-size: 12px;
+  color: var(--text-bright);
+  font-weight: 500;
+  margin-bottom: 2px;
+}
+.cal-event-date {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--text-dim);
+  margin-bottom: 4px;
+}
+.cal-event-desc {
+  font-size: 11px;
+  color: var(--text-dim);
+  line-height: 1.4;
+}
+.cal-event-tag {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 3px;
+  border: 1px solid;
+  margin-left: auto;
+  white-space: nowrap;
+  align-self: center;
+}
+.cal-event-tag.central_bank { border-color: var(--red); color: var(--red); background: var(--red-dim); }
+.cal-event-tag.economic_data { border-color: var(--amber); color: var(--amber); background: var(--amber-dim); }
+.cal-event-tag.earnings { border-color: var(--blue); color: var(--blue); background: var(--blue-dim); }
+.cal-event-tag.expiry { border-color: var(--purple); color: var(--purple); background: rgba(139,92,246,0.08); }
+.cal-event-tag.custom { border-color: var(--green); color: var(--green-light); background: var(--green-glow); }
+.cal-event-tag.holiday { border-color: var(--text-muted); color: var(--cream); background: var(--cream-dim); }
+
+/* ── Add event form ── */
+.cal-add-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-top: 16px;
+}
+.cal-add-form .form-group { display: flex; flex-direction: column; gap: 4px; }
+.cal-add-form .form-group.full { grid-column: 1 / -1; }
+.cal-add-form label {
+  font-family: var(--mono);
+  font-size: 8px;
+  color: var(--text-dim);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+.cal-add-form textarea.input {
+  resize: vertical;
+  min-height: 48px;
+  font-family: var(--sans);
+}
+.cal-add-form .form-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.cal-empty {
+  text-align: center;
+  padding: 30px;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+@media (max-width: 700px) {
+  .cal-cell { min-height: 44px; padding: 3px 4px; }
+  .cal-day-num { font-size: 10px; }
+  .cal-dot { width: 4px; height: 4px; }
+  .cal-add-form { grid-template-columns: 1fr; }
+  .cal-toolbar { flex-direction: column; align-items: flex-start; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="fade-in">
+
+  <!-- Toolbar: month nav + filters -->
+  <div class="cal-toolbar">
+    <div class="cal-nav">
+      <button class="cal-nav-btn" onclick="prevMonth()">&larr; Prev</button>
+      <span class="cal-month-label" id="calMonthLabel">--</span>
+      <button class="cal-nav-btn" onclick="nextMonth()">Next &rarr;</button>
+    </div>
+    <div class="cal-filters" id="calFilters">
+      <span class="cal-chip active" data-filter="all">ALL</span>
+      <span class="cal-chip" data-filter="central_bank">Central Bank</span>
+      <span class="cal-chip" data-filter="economic_data">Economic Data</span>
+      <span class="cal-chip" data-filter="earnings">Earnings</span>
+      <span class="cal-chip" data-filter="expiry">Expiry</span>
+      <span class="cal-chip" data-filter="holiday">Holidays</span>
+      <span class="cal-chip" data-filter="custom">Custom</span>
+    </div>
+  </div>
+
+  <!-- Calendar grid -->
+  <div class="cal-grid-wrap">
+    <div class="cal-grid" id="calGrid">
+      <div class="cal-hdr">Mon</div>
+      <div class="cal-hdr">Tue</div>
+      <div class="cal-hdr">Wed</div>
+      <div class="cal-hdr">Thu</div>
+      <div class="cal-hdr">Fri</div>
+      <div class="cal-hdr">Sat</div>
+      <div class="cal-hdr">Sun</div>
+    </div>
+  </div>
+
+  <!-- Events list -->
+  <div class="card mb-md">
+    <div class="card-header">
+      <div class="cal-events-header" style="width:100%;display:flex;justify-content:space-between;align-items:center;">
+        <span class="card-title" id="calEventsLabel">UPCOMING EVENTS (NEXT 7 DAYS)</span>
+        <span class="card-badge" id="calEventsCount">0</span>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="cal-event-list" id="calEventList">
+        <div class="cal-empty">Loading events...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Event form -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">ADD EVENT</span>
+    </div>
+    <div class="card-body">
+      <form class="cal-add-form" id="calAddForm" onsubmit="addEvent(event)">
+        <div class="form-group">
+          <label>Title</label>
+          <input class="input" type="text" id="evTitle" placeholder="Event title" required>
+        </div>
+        <div class="form-group">
+          <label>Date</label>
+          <input class="input" type="date" id="evDate" required>
+        </div>
+        <div class="form-group">
+          <label>Category</label>
+          <select class="input" id="evCategory">
+            <option value="custom">Custom</option>
+            <option value="central_bank">Central Bank</option>
+            <option value="economic_data">Economic Data</option>
+            <option value="earnings">Earnings</option>
+            <option value="expiry">Expiry</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Description</label>
+          <textarea class="input" id="evDescription" placeholder="Optional description"></textarea>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Save Event</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+/* ═══════════════════════════════════════════════════════════
+   ECONOMIC CALENDAR — JS
+═══════════════════════════════════════════════════════════ */
+
+const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const CAT_LABELS = {central_bank:'Central Bank', economic_data:'Economic Data', earnings:'Earnings', expiry:'Expiry', holiday:'Holiday', custom:'Custom'};
+
+let currentYear = new Date().getFullYear();
+let currentMonth = new Date().getMonth() + 1; // 1-based
+let allEvents = [];      // the month on screen
+let nextEvents = [];     // the month after, when the coming week reaches into it
+let results = [];        // next company results; Yahoo answers later than the rest
+let calendarRequest = 0; // only the newest request may draw
+let selectedDay = null;
+let activeFilter = 'all';
+
+// ── Month navigation ──
+function prevMonth() {
+  currentMonth--;
+  if (currentMonth < 1) { currentMonth = 12; currentYear--; }
+  selectedDay = null;
+  loadCalendar();
+}
+function nextMonth() {
+  currentMonth++;
+  if (currentMonth > 12) { currentMonth = 1; currentYear++; }
+  selectedDay = null;
+  loadCalendar();
+}
+
+// ── Filter chips ──
+document.getElementById('calFilters').addEventListener('click', (e) => {
+  const chip = e.target.closest('.cal-chip');
+  if (!chip) return;
+  document.querySelectorAll('.cal-chip').forEach(c => c.classList.remove('active'));
+  chip.classList.add('active');
+  activeFilter = chip.dataset.filter;
+  renderGrid();
+  renderEvents();
+});
+
+// ── Load calendar data ──
+async function loadCalendar() {
+  document.getElementById('calMonthLabel').textContent = `${MONTH_NAMES[currentMonth-1]} ${currentYear}`;
+  const request = ++calendarRequest, now = new Date(), week = weekAhead(now);
+  const month = (y, m) => fetchJSON(`/api/calendar?year=${y}&month=${m}`);
+  allEvents = nextEvents = [];
+  renderGrid();             // the days at once, their events when they arrive
+  const spills = isThisMonth(now) && week.getMonth() !== now.getMonth();
+  const [shown, next] = await Promise.all([month(currentYear, currentMonth), spills ? month(week.getFullYear(), week.getMonth() + 1) : []]);
+  if (request !== calendarRequest) return;
+  allEvents = withResults(shown, currentYear, currentMonth);
+  nextEvents = spills ? withResults(next, week.getFullYear(), week.getMonth() + 1) : [];
+  renderGrid();
+  renderEvents();
+}
+
+// One month's events plus the results that fall in it.
+function withResults(events, year, month) {
+  const list = Array.isArray(events) ? events : [], known = new Set(list.map(e => e.id));
+  const prefix = `${year}-${String(month).padStart(2, '0')}-`;
+  return list.concat(results.filter(e => e.date.startsWith(prefix) && !known.has(e.id))).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+async function loadResults() {
+  const list = await fetchJSON('/api/calendar/earnings');
+  if (!Array.isArray(list) || !list.length) return;
+  results = list;
+  loadCalendar();
+}
+
+const isThisMonth = now => now.getFullYear() === currentYear && now.getMonth() + 1 === currentMonth;
+const weekAhead = now => new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7);
+
+// ── Render calendar grid ──
+function renderGrid() {
+  const grid = document.getElementById('calGrid');
+  // Remove old day cells (keep 7 headers)
+  while (grid.children.length > 7) grid.removeChild(grid.lastChild);
+
+  const todayStr = localDay(new Date());
+
+  // First day of month (0=Sun … 6=Sat) — convert to Mon-start: Mon=0 … Sun=6
+  const firstDow = new Date(currentYear, currentMonth - 1, 1).getDay();
+  const startOffset = (firstDow === 0) ? 6 : firstDow - 1;
+  const daysInMonth = new Date(currentYear, currentMonth, 0).getDate();
+
+  // Events grouped by day number
+  const filtered = activeFilter === 'all' ? allEvents : allEvents.filter(e => e.category === activeFilter);
+  const evByDay = {};
+  for (const ev of filtered) {
+    const d = parseInt(ev.date.split('-')[2], 10);
+    if (!evByDay[d]) evByDay[d] = [];
+    evByDay[d].push(ev);
+  }
+
+  // Empty leading cells
+  for (let i = 0; i < startOffset; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'cal-cell empty';
+    grid.appendChild(cell);
+  }
+
+  // Day cells
+  for (let d = 1; d <= daysInMonth; d++) {
+    const cell = document.createElement('div');
+    const dateStr = `${currentYear}-${String(currentMonth).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    cell.className = 'cal-cell';
+    if (dateStr === todayStr) cell.classList.add('today');
+    if (dateStr < todayStr) cell.classList.add('dimmed');
+    if (selectedDay === d) cell.classList.add('selected');
+
+    cell.innerHTML = `<span class="cal-day-num">${d}</span>`;
+
+    // Dots for events
+    if (evByDay[d]) {
+      const dots = document.createElement('div');
+      dots.className = 'cal-dots';
+      const categories = [...new Set(evByDay[d].map(e => e.category))];
+      for (const cat of categories) {
+        const dot = document.createElement('span');
+        dot.className = `cal-dot ${catClass(cat)}`;
+        dots.appendChild(dot);
+      }
+      cell.appendChild(dots);
+    }
+
+    cell.addEventListener('click', () => selectDay(d));
+    grid.appendChild(cell);
+  }
+
+  // Trailing empty cells to fill last row
+  const totalCells = startOffset + daysInMonth;
+  const trailCells = totalCells % 7 === 0 ? 0 : 7 - (totalCells % 7);
+  for (let i = 0; i < trailCells; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'cal-cell empty';
+    grid.appendChild(cell);
+  }
+}
+
+// ── Select a day ──
+function selectDay(d) {
+  selectedDay = (selectedDay === d) ? null : d;
+  renderGrid();
+  renderEvents();
+}
+
+// ── Render events list ──
+function renderEvents() {
+  const list = document.getElementById('calEventList');
+  const label = document.getElementById('calEventsLabel');
+  const count = document.getElementById('calEventsCount');
+
+  const matches = e => activeFilter === 'all' || e.category === activeFilter, now = new Date();
+  let events = allEvents.filter(matches);
+
+  if (selectedDay !== null) {
+    const dayStr = String(selectedDay).padStart(2, '0');
+    const dateStr = `${currentYear}-${String(currentMonth).padStart(2,'0')}-${dayStr}`;
+    events = events.filter(e => e.date === dateStr);
+    label.textContent = `EVENTS ON ${MONTH_NAMES[currentMonth-1].toUpperCase()} ${selectedDay}`;
+  } else if (isThisMonth(now)) {
+    const from = localDay(now), to = localDay(weekAhead(now));
+    events = events.concat(nextEvents.filter(matches)).filter(e => e.date >= from && e.date <= to);
+    label.textContent = 'UPCOMING EVENTS (NEXT 7 DAYS)';
+  } else {
+    label.textContent = `EVENTS IN ${MONTH_NAMES[currentMonth-1].toUpperCase()} ${currentYear}`;
+  }
+
+  count.textContent = events.length;
+
+  if (events.length === 0) {
+    list.innerHTML = '<div class="cal-empty">No events for this period</div>';
+    return;
+  }
+
+  // Custom events are typed in by users: every field is escaped, and class
+  // names come from fixed lists, never from the event itself.
+  list.innerHTML = events.map(ev => `
+    <div class="cal-event-item">
+      <span class="cal-importance ${['high', 'medium', 'low'].includes(ev.importance) ? ev.importance : 'low'}"></span>
+      <div class="cal-event-body">
+        <div class="cal-event-title">${esc(ev.title)}</div>
+        <div class="cal-event-date"${ev.approximate ? ' title="No official date published yet: this follows the usual pattern"' : ''}>${ev.approximate ? '≈ ' : ''}${esc(dayLabel(ev.date))}${ev.approximate ? ' · date not confirmed' : ''}</div>
+        ${ev.description ? `<div class="cal-event-desc">${esc(ev.description)}</div>` : ''}
+      </div>
+      <span class="cal-event-tag ${catClass(ev.category)}">${esc(CAT_LABELS[ev.category] || ev.category)}</span>
+    </div>
+  `).join('');
+}
+
+function catClass(category) {
+  return Object.prototype.hasOwnProperty.call(CAT_LABELS, category) ? category : 'custom';
+}
+
+function esc(s) {
+  const d = document.createElement('div');
+  d.textContent = s || '';
+  return d.innerHTML;
+}
+
+// ── Add event ──
+async function addEvent(e) {
+  e.preventDefault();
+  const title = document.getElementById('evTitle').value.trim();
+  const date = document.getElementById('evDate').value;
+  const category = document.getElementById('evCategory').value;
+  const description = document.getElementById('evDescription').value.trim();
+
+  if (!title || !date) return;
+
+  const res = await fetchJSON('/api/calendar/event', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({title, date, category, description}),
+  });
+
+  if (res && !res.error) {
+    document.getElementById('evTitle').value = '';
+    document.getElementById('evDate').value = '';
+    document.getElementById('evDescription').value = '';
+    loadCalendar();
+  }
+}
+
+// ── Init ──
+loadCalendar();
+loadResults();
+</script>
+{% endblock %}

@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Jakhade Trading Console — Heatmap{% endblock %}
+{% block page_title %}Market Heatmap{% endblock %}
+
+{% block extra_styles %}
+<style>
+.hm-bar { display:flex; align-items:center; gap:14px; margin-bottom:14px; flex-wrap:wrap; font:10px var(--mono); color:var(--text-dim); }
+.hm-pick { display:flex; flex-wrap:wrap; gap:2px; padding:2px; background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius); }
+.hm-pick button { font:10px var(--mono); letter-spacing:1px; text-transform:uppercase; padding:6px 14px; border:1px solid transparent; border-radius:4px; background:none; color:var(--text-dim); cursor:pointer; white-space:nowrap; }
+.hm-pick button:hover { color:var(--text); background:var(--bg-hover); }
+.hm-pick button.active { background:var(--green-glow); color:var(--green-light); border-color:var(--green); }
+.hm-legend { display:flex; align-items:center; gap:6px; }
+.hm-legend i { width:140px; height:8px; border-radius:2px; background:linear-gradient(90deg, #b02f3c, #2b2b35, #2a7a4b); }
+#hmSummary { margin-left:auto; }
+.hm-board.sectored { columns:3 340px; column-gap:16px; }
+.hm-block { break-inside:avoid; margin-bottom:14px; }
+.hm-head { display:flex; justify-content:space-between; gap:8px; margin-bottom:5px; font:10px var(--mono); color:var(--text-dim); }
+.hm-head b { color:var(--text); font-weight:600; }
+.hm-tiles { display:grid; grid-template-columns:repeat(auto-fill, minmax(86px, 1fr)); gap:3px; }
+.hm-board:not(.sectored) .hm-tiles { grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); }
+.hm-tile { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; min-height:46px; padding:6px 4px; border-radius:4px; color:#fff; text-decoration:none; font:10px var(--mono); overflow:hidden; }
+.hm-board:not(.sectored) .hm-tile { min-height:76px; }
+.hm-tile b { font-size:10.5px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.hm-tile:hover, .hm-tile:focus-visible { outline:2px solid var(--cream); outline-offset:-1px; }
+.hm-tip { position:fixed; z-index:1000; pointer-events:none; visibility:hidden; min-width:190px; padding:10px 14px; background:#1a1a24; border:1px solid var(--border-hi); border-radius:var(--radius); box-shadow:var(--shadow-lg); font:11px var(--mono); }
+.hm-tip b { display:block; margin-bottom:6px; }
+.hm-tip div { display:flex; justify-content:space-between; gap:14px; padding:2px 0; }
+.hm-tip div span:first-child { color:var(--text-dim); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="hm-bar">
+  <div class="hm-pick" id="hmGroup">
+    <button class="active" data-value="nse_stocks">NSE stocks</button><button data-value="sectors">NSE sectors</button><button data-value="us_stocks">US stocks</button><button data-value="crypto">Crypto</button>
+  </div>
+  <div class="hm-pick" id="hmPeriod">
+    <button class="active" data-value="d1">1D</button><button data-value="w1">1W</button><button data-value="m1">1M</button>
+  </div>
+  <div class="hm-legend"><span id="hmLow"></span><i></i><span id="hmHigh"></span></div>
+  <span id="hmSummary" role="status">Loading…</span>
+</div>
+<div class="hm-board" id="hmBoard"></div>
+<div class="hm-tip" id="hmTip"></div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function() {
+  const $ = id => document.getElementById(id);
+  const FULL = {d1: 3, w1: 6, m1: 12};                       // the change, in %, that gets the full colour
+  const DOWN = [176, 47, 60], FLAT = [43, 43, 53], UP = [42, 122, 75];
+  const pick = {group: 'nse_stocks', period: 'd1'};
+  let cells = [], asked = 0;
+
+  const signed = v => v == null ? '--' : fmtPct(v);
+  const average = list => list.reduce((sum, c) => sum + c[pick.period], 0) / list.length;
+  function colour(change) {
+    const share = Math.min(1, Math.abs(change) / FULL[pick.period]), end = change < 0 ? DOWN : UP;
+    return `rgb(${FLAT.map((v, i) => Math.round(v + (end[i] - v) * share)).join(',')})`;
+  }
+
+  function draw() {
+    const shown = cells.filter(c => c[pick.period] != null).sort((a, b) => b[pick.period] - a[pick.period]);
+    $('hmLow').textContent = '−' + FULL[pick.period] + '%';
+    $('hmHigh').textContent = '+' + FULL[pick.period] + '%';
+    if (!shown.length) { $('hmSummary').textContent = ''; $('hmBoard').innerHTML = '<div class="empty-state"><p>No prices for this group right now.</p></div>'; return; }
+    const blocks = new Map();
+    shown.forEach(c => blocks.set(c.sector, [...(blocks.get(c.sector) || []), c]));
+    const sectored = blocks.size > 1, up = shown.filter(c => c[pick.period] > 0).length, down = shown.filter(c => c[pick.period] < 0).length;
+    $('hmSummary').textContent = `${up} up · ${down} down · average ${signed(average(shown))} · prices of ${shown.reduce((d, c) => c.as_of > d ? c.as_of : d, '')}`
+      + (shown.length < cells.length ? ` · ${cells.length - shown.length} without a price` : '');
+    $('hmBoard').classList.toggle('sectored', sectored);
+    $('hmBoard').innerHTML = [...blocks].sort((a, b) => average(b[1]) - average(a[1])).map(([name, list]) => `<section class="hm-block">
+      ${sectored ? `<div class="hm-head"><b>${escHtml(name)}</b><span>${signed(average(list))} · ${list.filter(c => c[pick.period] > 0).length} of ${list.length} up</span></div>` : ''}
+      <div class="hm-tiles">${list.map(c => `<a class="hm-tile" href="/chart?symbol=${encodeURIComponent(c.ticker)}" data-symbol="${escHtml(c.symbol)}" style="background:${colour(c[pick.period])}"><b>${escHtml(c.symbol.replace(/\d*-USD$/, ''))}</b><span>${signed(c[pick.period])}</span></a>`).join('')}</div>
+    </section>`).join('');
+  }
+
+  async function load() {
+    const turn = ++asked, answer = await fetchJSON('/api/heatmap?group=' + pick.group);
+    if (turn !== asked) return;                               // the user has moved on to another group
+    if (Array.isArray(answer)) { cells = answer; draw(); }
+    else if (!cells.length) $('hmSummary').textContent = answer && answer.error || 'Prices could not be loaded. Trying again in a minute.';
+  }
+
+  function choose(id, key, then) {
+    $(id).addEventListener('click', e => {
+      const button = e.target.closest('button');
+      if (!button) return;
+      $(id).querySelectorAll('button').forEach(b => b.classList.toggle('active', b === button));
+      pick[key] = button.dataset.value;
+      then();
+    });
+  }
+  choose('hmPeriod', 'period', draw);
+  choose('hmGroup', 'group', () => { cells = []; $('hmBoard').innerHTML = ''; $('hmSummary').textContent = 'Loading…'; load(); });
+
+  const tip = $('hmTip');
+  function showTip(e) {
+    const tile = e.target.closest('.hm-tile'), c = tile && cells.find(x => x.symbol === tile.dataset.symbol);
+    if (!c) { tip.style.visibility = 'hidden'; return; }
+    tip.innerHTML = `<b>${escHtml(c.name)}</b><div><span>Price</span><span>${currencySymbol(c.ticker)}${fmtPrice(c.price)}</span></div>` +
+      [['1 day', c.d1], ['1 week', c.w1], ['1 month', c.m1]].map(([label, v]) => `<div><span>${label}</span><span class="${pnlClass(v)}">${signed(v)}</span></div>`).join('');
+    const box = tile.getBoundingClientRect(), size = tip.getBoundingClientRect();
+    tip.style.left = Math.max(8, Math.min(box.left, innerWidth - size.width - 8)) + 'px';
+    tip.style.top = (box.bottom + size.height + 8 < innerHeight ? box.bottom + 6 : box.top - size.height - 6) + 'px';
+    tip.style.visibility = 'visible';
+  }
+  ['mouseover', 'focusin'].forEach(type => $('hmBoard').addEventListener(type, showTip));
+  ['mouseleave', 'focusout'].forEach(type => $('hmBoard').addEventListener(type, () => { tip.style.visibility = 'hidden'; }));
+
+  load();
+  poll(load, 60);
+})();
+</script>
+{% endblock %}

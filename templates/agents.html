@@ -1,0 +1,455 @@
+{% extends "base.html" %}
+{% block title %}AI Trading Desk — Jakhade Trading Console{% endblock %}
+{% block page_title %}AI Trading Desk{% endblock %}
+
+{% block extra_styles %}
+<style>
+.desk { --desk-muted:var(--text-dim); --bull:var(--green-light); --bear:var(--red); --neutral:var(--amber); }
+.desk * { letter-spacing:0; }
+.desk-bar { display:flex; align-items:flex-end; gap:12px; flex-wrap:wrap; padding:12px 14px; background:var(--bg-panel);
+  border:1px solid var(--border-hi); border-radius:var(--radius); margin-bottom:12px; }
+.desk-bar label { display:flex; flex-direction:column; gap:4px; font:500 9px var(--mono); color:var(--desk-muted); text-transform:uppercase; letter-spacing:1px; }
+.desk-bar input, .desk-bar select { background:var(--bg-input); color:var(--text-bright); border:1px solid var(--border-hi);
+  border-radius:4px; padding:8px 10px; font:13px var(--mono); min-width:0; }
+.desk-bar input#deskSymbol { width:150px; text-transform:uppercase; }
+.desk-bar input#deskCapital { width:130px; }
+.desk-run { background:var(--green); border:1px solid var(--green-light); color:#fff; font:600 12px var(--mono);
+  padding:9px 18px; border-radius:4px; cursor:pointer; letter-spacing:1px; }
+.desk-run:disabled { opacity:.45; cursor:not-allowed; }
+.desk-meta { margin-left:auto; display:flex; gap:14px; align-items:center; flex-wrap:wrap; font:11px var(--mono); color:var(--desk-muted); }
+.desk-meta b { color:var(--text-bright); font-weight:500; }
+.budget-meter { width:110px; height:5px; background:var(--border); border-radius:3px; overflow:hidden; display:inline-block; vertical-align:middle; margin-left:6px; }
+.budget-meter i { display:block; height:100%; background:var(--green-light); }
+.desk-banner { padding:10px 14px; border-radius:var(--radius); margin-bottom:12px; font-size:12px; line-height:1.6; }
+.desk-banner.warn { border:1px solid var(--amber); background:var(--amber-dim); }
+.desk-banner.err { border:1px solid var(--red); background:var(--red-dim); }
+.desk-banner code { font-family:var(--mono); color:var(--text-bright); }
+
+.desk-grid { display:grid; grid-template-columns:270px minmax(0,1fr); gap:12px; align-items:start; }
+.desk-side { display:flex; flex-direction:column; gap:12px; position:sticky; top:12px; }
+.panel-x { background:var(--bg-panel); border:1px solid var(--border); border-radius:var(--radius); }
+.panel-x > h3 { font:600 9px var(--mono); letter-spacing:1.5px; text-transform:uppercase; color:var(--desk-muted);
+  padding:10px 12px; border-bottom:1px solid var(--border); margin:0; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.panel-x > .body { padding:12px; }
+
+.pipe { list-style:none; margin:0; padding:6px 0; }
+.pipe li { display:flex; align-items:center; gap:10px; padding:6px 12px; font:12px var(--sans); color:var(--desk-muted); }
+.pipe li .dot { width:9px; height:9px; border-radius:50%; border:1px solid var(--border-hi); flex:none; }
+.pipe li.done { color:var(--text); } .pipe li.done .dot { background:var(--green); border-color:var(--green-light); }
+.pipe li.active { color:var(--text-bright); } .pipe li.active .dot { background:var(--amber); border-color:var(--amber); animation:deskPulse 1.2s infinite; }
+.pipe li.failed .dot { background:var(--red); border-color:var(--red); }
+@keyframes deskPulse { 0%,100%{opacity:1} 50%{opacity:.25} }
+@media (prefers-reduced-motion: reduce) { .pipe li.active .dot { animation:none; } }
+.runmeta { font:11px var(--mono); color:var(--desk-muted); line-height:1.8; padding:4px 12px 12px; }
+.runmeta b { color:var(--text); font-weight:500; }
+
+.hist { max-height:300px; overflow:auto; }
+.hist button { display:grid; grid-template-columns:1fr auto; gap:2px 8px; width:100%; text-align:left; background:none; border:0;
+  border-bottom:1px solid var(--border); padding:8px 12px; color:var(--text); cursor:pointer; font:12px var(--sans); }
+.hist button:hover, .hist button.on { background:var(--bg-hover); }
+.hist small { font:10px var(--mono); color:var(--desk-muted); }
+.rating { font:600 10px var(--mono); padding:2px 7px; border-radius:3px; border:1px solid; letter-spacing:.5px; white-space:nowrap; }
+.r-Buy, .r-Overweight { color:var(--bull); border-color:var(--green); background:var(--green-glow); }
+.r-Hold { color:var(--neutral); border-color:var(--amber); background:var(--amber-dim); }
+.r-Underweight, .r-Sell { color:var(--bear); border-color:var(--red); background:var(--red-dim); }
+.r-REVIEW, .r-none { color:var(--desk-muted); border-color:var(--border-hi); }
+
+.score table, .tbl { width:100%; border-collapse:collapse; font:11px var(--mono); }
+.score th, .tbl th { text-align:left; color:var(--desk-muted); font-weight:500; padding:5px 6px; border-bottom:1px solid var(--border); }
+.score td, .tbl td { padding:5px 6px; border-bottom:1px solid var(--border); color:var(--text); }
+.tbl td.num, .tbl th.num, .score td.num, .score th.num { text-align:right; }
+.small-btn { background:var(--bg-card); border:1px solid var(--border-hi); color:var(--text); font:10px var(--mono); padding:4px 8px; border-radius:3px; cursor:pointer; }
+
+.desk-main { display:flex; flex-direction:column; gap:12px; min-width:0; }
+.section-nav { display:flex; gap:6px; flex-wrap:wrap; }
+.section-nav a { font:10px var(--mono); color:var(--desk-muted); border:1px solid var(--border); padding:3px 8px; border-radius:3px; text-decoration:none; }
+.section-nav a:hover { color:var(--text-bright); border-color:var(--border-hi); }
+.decision { display:grid; grid-template-columns:auto minmax(0,1fr); gap:18px; align-items:start; }
+.decision .big { font:700 24px var(--serif); padding:12px 18px; border-radius:var(--radius); border:1px solid; text-align:center; min-width:150px; }
+.decision .big small { display:block; font:500 10px var(--mono); margin-top:4px; opacity:.85; }
+.conf { height:4px; background:var(--border); border-radius:2px; overflow:hidden; margin-top:8px; }
+.conf i { display:block; height:100%; background:var(--blue); }
+.summary { font-size:13px; line-height:1.65; color:var(--text-bright); }
+.ticket { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:1px; background:var(--border);
+  border:1px solid var(--border); border-radius:4px; overflow:hidden; margin-top:12px; }
+.ticket div { background:var(--bg-card); padding:8px 10px; }
+.ticket dt { font:9px var(--mono); color:var(--desk-muted); text-transform:uppercase; letter-spacing:1px; }
+.ticket dd { font:500 14px var(--mono); color:var(--text-bright); margin:4px 0 0; overflow-wrap:anywhere; }
+.ticket .act-BUY dd, .ticket .act-ADD dd { color:var(--bull); }
+.ticket .act-EXIT dd, .ticket .act-TRIM dd, .ticket .act-AVOID dd { color:var(--bear); }
+.notes { margin:10px 0 0; padding-left:18px; font-size:12px; color:var(--text); line-height:1.6; }
+.disclaimer { font:10px var(--mono); color:var(--desk-muted); margin-top:10px; line-height:1.6; }
+
+.analysts { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:10px; }
+.acard { background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius); padding:12px; display:flex; flex-direction:column; gap:8px; min-width:0; }
+.acard header { display:flex; justify-content:space-between; gap:8px; align-items:center; }
+.acard h4 { font:600 12px var(--sans); margin:0; color:var(--text-bright); }
+.stance { font:600 9px var(--mono); text-transform:uppercase; padding:2px 6px; border-radius:3px; letter-spacing:1px; }
+.st-bullish { color:var(--bull); background:var(--green-glow); } .st-bearish { color:var(--bear); background:var(--red-dim); }
+.st-neutral { color:var(--neutral); background:var(--amber-dim); }
+.acard .headline { font-size:12px; color:var(--text); line-height:1.5; }
+.acard ul { margin:0; padding-left:16px; font-size:11.5px; line-height:1.55; color:var(--text); }
+details.full summary { cursor:pointer; font:10px var(--mono); color:var(--blue); }
+.md { font-size:12.5px; line-height:1.65; color:var(--text); overflow-wrap:anywhere; }
+.md h4, .md h5 { font:600 12px var(--sans); color:var(--text-bright); margin:10px 0 4px; }
+.md ul, .md ol { padding-left:18px; margin:4px 0; }
+.md p { margin:6px 0; }
+.md code { font-family:var(--mono); font-size:11px; background:var(--bg-row); padding:0 3px; border-radius:2px; }
+
+.transcript { display:flex; flex-direction:column; gap:10px; }
+.turn { border-left:3px solid var(--border-hi); padding:6px 0 6px 12px; }
+.turn .who { font:600 10px var(--mono); text-transform:uppercase; letter-spacing:1px; margin-bottom:4px; }
+.turn.Bull { border-color:var(--green); } .turn.Bull .who { color:var(--bull); }
+.turn.Bear { border-color:var(--red); } .turn.Bear .who { color:var(--bear); }
+.turn.Aggressive { border-color:var(--amber); } .turn.Aggressive .who { color:var(--amber); }
+.turn.Conservative { border-color:var(--blue); } .turn.Conservative .who { color:var(--blue); }
+.turn.Neutral { border-color:var(--purple); } .turn.Neutral .who { color:var(--purple); }
+.two { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.kv { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; font:11.5px var(--mono); }
+.kv dt { color:var(--desk-muted); } .kv dd { margin:0; color:var(--text-bright); }
+.news li { font-size:12px; line-height:1.55; margin-bottom:4px; }
+.news small { color:var(--desk-muted); font-family:var(--mono); }
+.empty { color:var(--desk-muted); font-size:12px; padding:30px 12px; text-align:center; line-height:1.7; }
+.desk h4.sub { font:600 9px var(--mono); letter-spacing:1px; text-transform:uppercase; color:var(--desk-muted); margin:0 0 6px; }
+.desk [hidden] { display:none !important; }
+@media (max-width:1000px) { .desk-grid { grid-template-columns:1fr; } .desk-side { position:static; order:2; } .two { grid-template-columns:1fr; } }
+@media (max-width:560px) { .decision { grid-template-columns:1fr; } .desk-meta { margin-left:0; } }
+.calib-v { font:600 9px var(--mono); padding:1px 5px; border-radius:3px; border:1px solid var(--border-hi); color:var(--text-dim); white-space:nowrap; }
+.calib-v.OVERCONFIDENT { color:var(--red); border-color:var(--red); }
+.calib-v.UNDERCONFIDENT { color:var(--amber); border-color:var(--amber); }
+.calib-v.CALIBRATED { color:var(--green-light); border-color:var(--green); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="desk">
+  <div id="deskSetup" class="desk-banner warn" hidden>
+    The desk needs a model key. Add <code>GEMINI_API_KEY=…</code> (free tier, from aistudio.google.com) or
+    <code>ANTHROPIC_API_KEY=…</code> to <code>.env</code> and restart the console.
+  </div>
+  <div id="deskError" class="desk-banner err" role="alert" hidden></div>
+
+  <form class="desk-bar" id="deskForm" autocomplete="off">
+    <label>Symbol<input id="deskSymbol" list="deskSymbols" maxlength="20" placeholder="RELIANCE" required></label>
+    <datalist id="deskSymbols"></datalist>
+    <label>Capital<input id="deskCapital" type="number" min="100" max="10000000" step="1000"></label>
+    <label>Debate rounds<select id="deskDebate"><option>1</option><option>2</option><option>3</option></select></label>
+    <label>Risk rounds<select id="deskRisk"><option>1</option><option>2</option><option>3</option></select></label>
+    <button class="desk-run" id="deskRun" type="submit">RUN DESK</button>
+    <div class="desk-meta">
+      <span>Model <b id="deskModel">--</b></span>
+      <span>Est. <b id="deskEst">--</b> / run</span>
+      <span>Today <b id="deskSpent">--</b><span class="budget-meter"><i id="deskBudgetBar" style="width:0"></i></span></span>
+    </div>
+  </form>
+
+  <div class="desk-grid">
+    <aside class="desk-side">
+      <section class="panel-x">
+        <h3>Pipeline <span id="deskRunState"></span></h3>
+        <ul class="pipe" id="deskPipe"></ul>
+        <div class="runmeta" id="deskRunMeta"></div>
+      </section>
+      <section class="panel-x">
+        <h3>Run history</h3>
+        <div class="hist" id="deskHistory"><div class="empty">No runs yet.</div></div>
+      </section>
+      <section class="panel-x score">
+        <h3>Scorecard <button class="small-btn" id="deskSettle" type="button">Settle due</button></h3>
+        <div class="body" id="deskScore"><div class="empty">Decisions are scored against their benchmark once their horizon has passed.</div></div>
+      </section>
+      <section class="panel-x score">
+        <h3>Agent calibration</h3>
+        <div class="body" id="deskCalib"><div class="empty">Each agent's stated confidence is checked against how often it was right, once decisions settle.</div></div>
+      </section>
+    </aside>
+
+    <main class="desk-main" id="deskMain">
+      <div class="panel-x"><div class="empty" id="deskIntro">
+        Enter a symbol and run the desk. Four analysts (technical, fundamentals, news, sentiment and positioning) report in
+        parallel. Bull and bear researchers then debate, a research manager judges, the trader proposes, and a risk committee
+        argues. The portfolio manager decides. An execution desk with fixed rules sizes the order ticket.
+      </div></div>
+    </main>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const STAGES = [
+  ['data', 'Case file'], ['analysts', 'Analyst team'], ['research_debate', 'Bull / bear debate'],
+  ['research_manager', 'Research manager'], ['trader', 'Trader'], ['risk_debate', 'Risk committee'],
+  ['portfolio_manager', 'Portfolio manager'], ['execution', 'Execution desk'], ['done', 'Done'],
+];
+const ANALYST_TITLES = {technical:'Technical', fundamentals:'Fundamentals', news:'News', sentiment:'Sentiment & Positioning'};
+let deskStatus = null, currentRun = null, pollTimer = null;
+
+const $ = id => document.getElementById(id);
+const num = (v, d = 2) => (v === null || v === undefined || !isFinite(v)) ? '--' : Number(v).toLocaleString('en-IN', {maximumFractionDigits: d, minimumFractionDigits: 0});
+const usd = v => '$' + (Number(v) || 0).toFixed(2);
+const ratingClass = r => 'r-' + (['Buy','Overweight','Hold','Underweight','Sell','REVIEW'].includes(r) ? r : 'none');
+
+// Markdown on escaped text only: no HTML from the model ever reaches the DOM unescaped.
+function md(text) {
+  const lines = escHtml(text || '').split(/\r?\n/);
+  let html = '', list = null;
+  const inline = s => s.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
+  const close = () => { if (list) { html += `</${list}>`; list = null; } };
+  for (const raw of lines) {
+    const line = raw.trim();
+    let m;
+    if (!line) { close(); continue; }
+    if ((m = line.match(/^#{1,6}\s+(.*)$/))) { close(); html += `<h5>${inline(m[1])}</h5>`; continue; }
+    if ((m = line.match(/^[-*•]\s+(.*)$/))) { if (list !== 'ul') { close(); html += '<ul>'; list = 'ul'; } html += `<li>${inline(m[1])}</li>`; continue; }
+    if ((m = line.match(/^\d+[.)]\s+(.*)$/))) { if (list !== 'ol') { close(); html += '<ol>'; list = 'ol'; } html += `<li>${inline(m[1])}</li>`; continue; }
+    close(); html += `<p>${inline(line)}</p>`;
+  }
+  close();
+  return html;
+}
+
+function showError(msg) {
+  const box = $('deskError');
+  box.hidden = !msg;
+  box.textContent = msg || '';
+}
+
+async function loadStatus() {
+  const s = await fetchJSON('/api/agents/status');
+  if (!s || s._httpError) return;
+  deskStatus = s;
+  $('deskSetup').hidden = s.configured;
+  $('deskModel').textContent = s.model;
+  const est = s.average_run_cost_usd ?? s.limits.estimated_run_cost_usd;
+  $('deskEst').textContent = est > 0 ? '~' + usd(est) : 'free tier';
+  $('deskSpent').textContent = `${usd(s.spent_today_usd)} of ${usd(s.limits.daily_budget_usd)}`;
+  $('deskBudgetBar').style.width = Math.min(100, s.spent_today_usd / s.limits.daily_budget_usd * 100) + '%';
+  if (!$('deskCapital').value) $('deskCapital').value = Math.round(s.default_capital);
+  $('deskRun').disabled = !s.configured || (currentRun && currentRun.status === 'running');
+}
+
+function renderPipeline(run) {
+  const idx = run ? STAGES.findIndex(s => s[0] === run.stage) : -1;
+  $('deskPipe').innerHTML = STAGES.map(([key, label], i) => {
+    let cls = '';
+    if (run) {
+      if (run.status === 'done' || i < idx) cls = 'done';
+      else if (i === idx) cls = run.status === 'failed' ? 'failed' : 'active';
+    }
+    return `<li class="${cls}"><span class="dot"></span>${escHtml(label)}</li>`;
+  }).join('');
+  $('deskRunState').textContent = run ? run.status.toUpperCase() : '';
+  if (!run) { $('deskRunMeta').innerHTML = ''; return; }
+  const u = run.usage || {};
+  const started = run.created_at ? new Date(run.created_at) : null;
+  const ended = run.finished_at ? new Date(run.finished_at) : new Date();
+  const secs = started ? Math.max(0, Math.round((ended - started) / 1000)) : 0;
+  $('deskRunMeta').innerHTML = `<div><b>${escHtml(run.symbol)}</b> · ${escHtml(run.created_by || '')}</div>
+    <div>Elapsed <b>${Math.floor(secs / 60)}m ${secs % 60}s</b></div>
+    <div>Model calls <b>${num(u.calls, 0)}</b> · cost <b>${usd(run.cost_usd)}</b></div>
+    <div>Tokens in <b>${num(u.input_tokens, 0)}</b> · cached <b>${num(u.cache_read_tokens, 0)}</b> · out <b>${num(u.output_tokens, 0)}</b></div>`;
+}
+
+function analystCard(key, r) {
+  if (!r) return `<div class="acard"><header><h4>${escHtml(ANALYST_TITLES[key])}</h4></header><div class="headline">Pending…</div></div>`;
+  return `<div class="acard">
+    <header><h4>${escHtml(ANALYST_TITLES[key])}</h4><span class="stance st-${escHtml(r.stance)}">${escHtml(r.stance)}</span></header>
+    <div class="conf" title="confidence ${num(r.confidence * 100, 0)}%"><i style="width:${Math.round((r.confidence || 0) * 100)}%"></i></div>
+    <div class="headline">${escHtml(r.headline)}</div>
+    <ul>${(r.key_points || []).map(p => `<li>${escHtml(p)}</li>`).join('')}</ul>
+    <details class="full"><summary>Full report</summary><div class="md">${md(r.report)}</div></details>
+  </div>`;
+}
+
+function transcript(turns) {
+  if (!turns || !turns.length) return '<div class="empty">Waiting for the debate…</div>';
+  return `<div class="transcript">${turns.map(t => {
+    const side = (t.speaker || '').split(' ')[0];
+    return `<div class="turn ${escHtml(side)}"><div class="who">${escHtml(t.speaker)}</div><div class="md">${md(t.text)}</div></div>`;
+  }).join('')}</div>`;
+}
+
+function ticketHtml(t) {
+  if (!t || !t.action) return '';
+  const cur = t.currency === 'INR' ? '₹' : (t.currency ? t.currency + ' ' : '');
+  const cells = [
+    ['Action', t.action, 'act-' + t.action], ['Quantity', num(t.quantity, 0)],
+    ['Entry', t.entry !== undefined ? cur + num(t.entry) : '--'], ['Stop', t.stop !== undefined ? cur + num(t.stop) : '--'],
+    ['Target', t.target !== undefined ? cur + num(t.target) : '--'], ['Reward / risk', t.reward_risk !== undefined ? num(t.reward_risk) + 'R' : '--'],
+    ['Notional', t.notional !== undefined ? cur + num(t.notional, 0) : '--'], ['% of capital', t.position_pct !== undefined ? num(t.position_pct) + '%' : '--'],
+    ['Risk at stop', t.risk_amount !== undefined ? cur + num(t.risk_amount, 0) + ` (${num(t.risk_pct_of_capital)}%)` : '--'],
+    ['Charges', t.charges !== undefined ? cur + num(t.charges, 0) : '--'],
+    ['Breakeven move', t.breakeven_move_pct !== undefined ? num(t.breakeven_move_pct, 3) + '%' : '--'],
+    ['Stop in ATR', t.stop_atr_multiple ? num(t.stop_atr_multiple) + '×' : '--'],
+  ];
+  return `<dl class="ticket">${cells.map(([k, v, cls]) => `<div class="${cls || ''}"><dt>${escHtml(k)}</dt><dd>${escHtml(String(v))}</dd></div>`).join('')}</dl>
+    ${(t.notes || []).length ? `<ul class="notes">${t.notes.map(n => `<li>${escHtml(n)}</li>`).join('')}</ul>` : ''}`;
+}
+
+function caseHtml(c) {
+  if (!c) return '<div class="empty">Gathering data…</div>';
+  const p = c.price || {}, r = c.regime || {};
+  const kv = obj => `<dl class="kv">${Object.entries(obj).filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k, v]) =>
+    `<dt>${escHtml(k.replace(/_/g, ' '))}</dt><dd>${escHtml(Array.isArray(v) ? v.join(', ') : String(v))}</dd>`).join('')}</dl>`;
+  const pick = (o, keys) => Object.fromEntries(keys.filter(k => k in o).map(k => [k, o[k]]));
+  return `${(c.warnings || []).length ? `<div class="desk-banner warn">${c.warnings.map(w => escHtml(w)).join('<br>')}</div>` : ''}
+    <div class="two">
+      <div><h4 class="sub">Price &amp; technicals · ${escHtml(p.last_bar_date || '')}</h4>${kv(pick(p, ['last_close','return_1m_pct','return_3m_pct','return_1y_pct','sma50','sma200','rsi14','adx14','atr14','atr_pct','realized_vol_20d_pct','nearest_support','nearest_resistance','volume_vs_20d_avg']))}</div>
+      <div><h4 class="sub">Regime · ${escHtml(r.benchmark || '')}</h4>${kv(pick(r, ['trend','last_close','return_1m_pct','return_3m_pct','india_vix','india_vix_1m_change_pct']))}
+        <h4 class="sub" style="margin-top:12px">Our book</h4>${Object.keys(c.portfolio || {}).length ? kv(c.portfolio) : '<div class="md">No position.</div>'}</div>
+    </div>
+    <h4 class="sub" style="margin-top:12px">Company news (${(c.news || []).length})</h4>
+    <ul class="news">${(c.news || []).map(n => `<li>${escHtml(n.title)} <small>${escHtml(n.source)} · ${escHtml(n.published)}</small></li>`).join('') || '<li>None in the last three weeks.</li>'}</ul>
+    <div class="disclaimer">Snapshot taken ${escHtml(c.as_of)}. Sources: Yahoo Finance, Google News RSS, console news sentinel.</div>`;
+}
+
+function renderRun(run) {
+  const s = run.state || {}, d = s.decision, plan = s.research_plan, tr = s.trader;
+  const a = s.analysts || {};
+  const err = run.status === 'failed' ? `<div class="desk-banner err">Run failed: ${escHtml(run.error || 'unknown error')}</div>` : '';
+  const decision = d ? `<section class="panel-x" id="sec-decision"><h3>Portfolio manager decision · ${escHtml(run.symbol)}</h3><div class="body">
+      <div class="decision">
+        <div class="big rating ${ratingClass(d.rating)}">${escHtml(d.rating)}<small>confidence ${num(d.confidence * 100, 0)}% · ${num(d.horizon_days, 0)} sessions</small></div>
+        <div><div class="summary">${escHtml(d.executive_summary)}</div>${ticketHtml(run.ticket)}</div>
+      </div>
+      <div class="disclaimer">Research output for paper trading and your own judgement. It is not investment advice and the desk places no orders.
+      Sizing: ${num(deskStatus?.risk_per_idea_pct, 2)}% of capital at risk per idea, at most ${num(deskStatus?.max_position_pct, 0)}% in one position.</div>
+    </div></section>` : '';
+  const thesis = d ? `<section class="panel-x" id="sec-thesis"><h3>Investment thesis</h3><div class="body two">
+      <div class="md">${md(d.investment_thesis)}</div>
+      <div><h4 class="sub">Key risks</h4><ul class="notes">${(d.key_risks || []).map(r => `<li>${escHtml(r)}</li>`).join('')}</ul>
+      <h4 class="sub" style="margin-top:10px">What would change the call</h4><div class="md">${md(d.invalidation)}</div></div>
+    </div></section>` : '';
+  const planHtml = plan ? `<div><h4 class="sub">Research manager · <span class="rating ${ratingClass(plan.recommendation)}">${escHtml(plan.recommendation)}</span> conviction ${num(plan.conviction * 100, 0)}%</h4>
+      <div class="md">${md(plan.rationale)}</div><h4 class="sub">Strategic actions</h4><div class="md">${md(plan.strategic_actions)}</div></div>` : '<div class="empty">Waiting for the research manager…</div>';
+  const trHtml = tr ? `<div><h4 class="sub">Trader · ${escHtml(tr.action)} · conviction ${num(tr.conviction * 100, 0)}%</h4>
+      <dl class="kv"><dt>entry</dt><dd>${num(tr.entry_price)}</dd><dt>stop</dt><dd>${num(tr.stop_loss)}</dd><dt>target</dt><dd>${num(tr.target_price)}</dd><dt>holding</dt><dd>${num(tr.holding_days, 0)} sessions</dd></dl>
+      <div class="md">${md(tr.reasoning)}</div></div>` : '<div class="empty">Waiting for the trader…</div>';
+  $('deskMain').innerHTML = `${err}
+    <nav class="section-nav">${[['sec-decision','Decision'],['sec-analysts','Analysts'],['sec-debate','Debate'],['sec-plan','Plan & trade'],['sec-risk','Risk committee'],['sec-thesis','Thesis'],['sec-case','Case file']]
+      .map(([id, l]) => `<a href="#${id}">${l}</a>`).join('')}</nav>
+    ${decision}
+    <section class="panel-x" id="sec-analysts"><h3>Analyst team</h3><div class="body"><div class="analysts">${Object.keys(ANALYST_TITLES).map(k => analystCard(k, a[k])).join('')}</div></div></section>
+    <section class="panel-x" id="sec-debate"><h3>Research debate</h3><div class="body">${transcript(s.research_debate)}</div></section>
+    <section class="panel-x" id="sec-plan"><h3>Plan &amp; trade proposal</h3><div class="body two">${planHtml}${trHtml}</div></section>
+    <section class="panel-x" id="sec-risk"><h3>Risk committee</h3><div class="body">${transcript(s.risk_debate)}</div></section>
+    ${thesis}
+    <section class="panel-x" id="sec-case"><h3>Case file</h3><div class="body">${caseHtml(s.case)}</div></section>`;
+}
+
+async function loadRun(id) {
+  clearTimeout(pollTimer);
+  const run = await fetchJSON(`/api/agents/runs/${encodeURIComponent(id)}`);
+  if (!run || run._httpError) { showError(run?.error || 'Could not load the run.'); return; }
+  currentRun = run;
+  renderPipeline(run);
+  renderRun(run);
+  history.replaceState(null, '', `/agents?run=${encodeURIComponent(id)}`);
+  document.querySelectorAll('#deskHistory button').forEach(b => b.classList.toggle('on', b.dataset.id === id));
+  if (run.status === 'running') pollTimer = setTimeout(() => loadRun(id), 2500);
+  else { loadHistory(); loadStatus(); loadScore(); loadCalibration(); }
+  $('deskRun').disabled = !(deskStatus && deskStatus.configured) || run.status === 'running';
+}
+
+async function loadHistory() {
+  const data = await fetchJSON('/api/agents/runs');
+  const runs = Array.isArray(data?.runs) ? data.runs : [];
+  if (!runs.length) { $('deskHistory').innerHTML = '<div class="empty">No runs yet.</div>'; return; }
+  $('deskHistory').innerHTML = runs.map(r => `<button type="button" data-id="${escHtml(r.id)}" class="${currentRun && currentRun.id === r.id ? 'on' : ''}">
+      <span><b>${escHtml(r.symbol)}</b> ${r.action ? `<small>${escHtml(r.action)}</small>` : ''}</span>
+      <span class="rating ${ratingClass(r.status === 'done' ? r.rating : 'none')}">${escHtml(r.status === 'done' ? (r.rating || '') : r.status)}</span>
+      <small>${escHtml((r.created_at || '').replace('T', ' ').slice(0, 16))} · ${usd(r.cost_usd)}</small>
+      <small>${r.outcome ? `${escHtml(r.outcome)} ${num(r.alpha_pct, 1)}% α` : ''}</small></button>`).join('');
+}
+
+async function loadScore() {
+  const s = await fetchJSON('/api/agents/scorecard');
+  if (!s || s._httpError) return;
+  if (!s.settled) return;
+  $('deskScore').innerHTML = `<div class="runmeta" style="padding:0 0 8px">Settled <b>${s.settled}</b> · directional hit rate <b>${s.directional_hit_rate_pct ?? '--'}%</b> · avg alpha on buys <b>${s.avg_alpha_on_buys_pct ?? '--'}%</b></div>
+    <table><thead><tr><th>Rating</th><th class="num">N</th><th class="num">Hit</th><th class="num">Avg α</th></tr></thead><tbody>
+    ${s.by_rating.map(r => `<tr><td><span class="rating ${ratingClass(r.rating)}">${escHtml(r.rating)}</span></td><td class="num">${r.count}</td><td class="num">${num(r.hit_rate_pct, 0)}%</td><td class="num">${num(r.avg_alpha_pct)}%</td></tr>`).join('')}
+    </tbody></table>`;
+}
+
+const CALIB_TEXT = {OVERCONFIDENT: 'over', UNDERCONFIDENT: 'under', CALIBRATED: 'calibrated', NOT_ENOUGH_CALLS: 'too few', NO_CALLS: 'none'};
+
+async function loadCalibration() {
+  const c = await fetchJSON('/api/agents/calibration');
+  if (!c || c._httpError) return;
+  const rows = c.agents.filter(a => a.calls);
+  $('deskCalib').innerHTML = `<div class="runmeta" style="padding:0 0 8px">${escHtml(c.headline)}</div>` + (rows.length ? `
+    <table><thead><tr><th>Agent</th><th class="num">N</th><th class="num">Says</th><th class="num">Right</th><th class="num">Skill</th></tr></thead><tbody>
+    ${rows.map(a => `<tr title="${escHtml(a.explanation || '')}"><td>${escHtml(a.label)}<br><span class="calib-v ${escHtml(a.verdict)}">${CALIB_TEXT[a.verdict] || escHtml(a.verdict)}</span></td>
+      <td class="num">${a.calls}</td>
+      <td class="num">${num(a.mean_confidence * 100, 0)}%</td>
+      <td class="num">${num(a.hit_rate * 100, 0)}%<br><small>${num(a.hit_rate_low * 100, 0)}-${num(a.hit_rate_high * 100, 0)}</small></td>
+      <td class="num">${a.skill == null ? '--' : (Math.abs(a.skill) < 0.005 ? 0 : a.skill).toFixed(2)}</td></tr>`).join('')}
+    </tbody></table>
+    <div class="runmeta" style="padding:8px 0 0">"Says" is the agent's average stated confidence; "Right" is how often its call matched the alpha that followed, with a 90% range. Skill above 0 means its confidence carries information. Verdicts need ${c.min_calls} settled calls.</div>` : '');
+}
+
+$('deskHistory').addEventListener('click', e => {
+  const b = e.target.closest('button[data-id]');
+  if (b) loadRun(b.dataset.id);
+});
+
+$('deskSettle').addEventListener('click', async () => {
+  const btn = $('deskSettle');
+  btn.disabled = true;
+  const r = await fetchJSON('/api/agents/settle', {method: 'POST'});
+  btn.disabled = false;
+  if (!r || r._httpError) { showError(r?.error || 'Settlement failed.'); return; }
+  showError('');
+  await loadScore();
+  await loadCalibration();
+  await loadHistory();
+});
+
+$('deskForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  showError('');
+  const symbol = $('deskSymbol').value.trim().toUpperCase();
+  if (!symbol) return;
+  $('deskRun').disabled = true;
+  const res = await fetchJSON('/api/agents/runs', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({symbol, capital: Number($('deskCapital').value) || undefined,
+      debate_rounds: Number($('deskDebate').value), risk_rounds: Number($('deskRisk').value)}),
+  });
+  if (!res || res._httpError) {
+    showError(res?.error || 'Could not start the run.');
+    $('deskRun').disabled = !(deskStatus && deskStatus.configured);
+    return;
+  }
+  await loadHistory();
+  loadRun(res.id);
+});
+
+let searchTimer = null;
+$('deskSymbol').addEventListener('input', e => {
+  clearTimeout(searchTimer);
+  const q = e.target.value.trim();
+  if (q.length < 2) return;
+  searchTimer = setTimeout(async () => {
+    const found = await fetchJSON(`/api/symbols/search?q=${encodeURIComponent(q)}&limit=8`);
+    $('deskSymbols').innerHTML = (Array.isArray(found) ? found : []).map(s =>
+      `<option value="${escHtml(s.symbol)}">${escHtml(s.name || '')}</option>`).join('');
+  }, 200);
+});
+
+(async function init() {
+  renderPipeline(null);
+  await loadStatus();
+  await loadHistory();
+  loadScore();
+  loadCalibration();
+  const params = new URLSearchParams(location.search);
+  const sym = params.get('symbol');
+  if (sym) $('deskSymbol').value = sym.toUpperCase();
+  const id = params.get('run');
+  if (id) loadRun(id);
+})();
+</script>
+{% endblock %}

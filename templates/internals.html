@@ -1,0 +1,416 @@
+{% extends "base.html" %}
+{% set needs_charts = true %}
+{% block title %}Jakhade Trading Console — Market Internals{% endblock %}
+{% block page_title %}Market Internals{% endblock %}
+
+{% block extra_styles %}
+<style>
+.mi-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+.mi-asof { font-size:12px; color:var(--text-dim); }
+.mi-asof b { color:var(--text-bright); font-weight:500; }
+.mi-flag { color:var(--amber); }
+.mi-range { display:flex; border:1px solid var(--border-hi); border-radius:var(--radius); overflow:hidden; }
+.mi-range button { background:var(--bg-card); border:0; border-left:1px solid var(--border-hi); color:var(--text-dim); font-family:var(--mono); font-size:11px; padding:6px 14px; cursor:pointer; }
+.mi-range button:first-child { border-left:0; }
+.mi-range button:hover { background:var(--bg-hover); color:var(--text-bright); }
+.mi-range button[aria-pressed="true"] { background:var(--green); color:#fff; }
+
+.mi-tiles .kpi-sub { font-size:10px; line-height:1.5; }
+.mi-tiles .kpi-value { min-height:22px; }
+.mi-main { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:12px; margin:12px 0; align-items:start; }
+.mi-side { display:grid; gap:12px; }
+
+.mi-pane { border-bottom:1px solid var(--border); padding:8px 0 0; }
+.mi-pane:last-child { border-bottom:0; }
+.mi-pane-head { display:flex; flex-wrap:wrap; gap:4px 16px; padding:0 14px 4px; font-size:11px; color:var(--text-dim); min-height:20px; }
+.mi-pane-head b { color:var(--text-bright); font-family:var(--mono); font-weight:500; margin-left:3px; }
+.mi-key { display:inline-block; width:12px; height:0; border-top:2px solid; vertical-align:middle; margin-right:6px; }
+.mi-key.dash { border-top-style:dashed; }
+.mi-key.bar { height:9px; width:6px; border:0; border-radius:1px; }
+.mi-pane-head .lead { color:var(--text); }
+
+.mi-note { padding:14px; font-size:12px; line-height:1.65; color:var(--text); }
+.mi-note p + p { margin-top:9px; }
+.mi-note b { color:var(--cream); font-weight:500; }
+
+.mi-map { position:relative; padding:6px; }
+.mi-map svg { display:block; width:100%; height:300px; }
+.mi-map .dot { cursor:pointer; }
+.mi-map .dot:focus-visible { outline:none; }
+.mi-map .dot:focus-visible circle, .mi-map .dot:hover circle, .mi-map .dot.on circle { stroke:var(--cream); stroke-width:2; }
+.mi-map text { font-family:var(--sans); }
+.mi-tip { position:fixed; z-index:60; pointer-events:none; background:var(--bg-panel); border:1px solid var(--border-hi); border-radius:var(--radius); box-shadow:var(--shadow-lg); padding:9px 11px; font-size:11px; line-height:1.6; max-width:260px; }
+.mi-tip b { color:var(--cream); font-weight:500; }
+
+.mi-tables { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:12px; align-items:start; }
+.mi-scroll { overflow:auto; max-height:520px; }
+.mi-table { width:100%; border-collapse:collapse; font-size:11px; }
+.mi-table th { position:sticky; top:0; z-index:1; background:var(--bg-panel); border-bottom:1px solid var(--border); padding:0; font-weight:400; }
+.mi-table th button { width:100%; background:none; border:0; color:var(--text-dim); font-family:var(--sans); font-size:10.5px; padding:8px 10px; text-align:right; cursor:pointer; white-space:nowrap; }
+.mi-table th:first-child button, .mi-table th.txt button { text-align:left; }
+.mi-table th button:hover, .mi-table th[aria-sort] button { color:var(--text-bright); }
+.mi-table th[aria-sort="ascending"] button::after { content:" ▲"; font-size:8px; }
+.mi-table th[aria-sort="descending"] button::after { content:" ▼"; font-size:8px; }
+.mi-table td { padding:6px 10px; border-bottom:1px solid var(--border); white-space:nowrap; text-align:right; font-family:var(--mono); }
+.mi-table td:first-child, .mi-table td.txt { text-align:left; font-family:var(--sans); }
+.mi-table tr:hover td { background:var(--bg-hover); }
+.mi-table tr.on td { background:var(--green-glow); }
+.mi-table a { color:var(--cream); }
+.mi-table a:hover { text-decoration:underline; }
+.mi-link { background:none; border:0; padding:0; color:var(--cream); font:inherit; cursor:pointer; text-align:left; }
+.mi-link:hover { text-decoration:underline; }
+.mi-tag { font-size:9px; color:var(--green-light); border:1px solid var(--green); border-radius:3px; padding:0 5px; margin-left:6px; }
+.mi-filter { display:flex; gap:8px; align-items:center; }
+.mi-filter input, .mi-filter select { background:var(--bg-input); border:1px solid var(--border-hi); border-radius:4px; color:var(--text); font-size:11px; padding:4px 8px; max-width:150px; }
+.mi-empty { padding:28px 14px; text-align:center; color:var(--text-dim); font-size:12px; }
+
+@media (max-width:1100px) { .mi-main, .mi-tables { grid-template-columns:minmax(0,1fr); } }
+@media (max-width:600px) { .mi-filter input { max-width:96px; } .mi-filter select { max-width:120px; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mi-bar">
+  <div class="mi-asof" id="miAsOf">Loading prices…</div>
+  <div class="mi-range" id="miRange" role="group" aria-label="Chart range">
+    <button type="button" data-range="6m">6M</button><button type="button" data-range="1y">1Y</button><button type="button" data-range="3y">3Y</button><button type="button" data-range="all">All</button>
+  </div>
+</div>
+
+<div class="kpi-grid kpi-grid-6 mi-tiles">
+  <div class="kpi-box"><span class="kpi-label">NIFTY 50</span><span class="kpi-value c-cream" id="tNifty">--</span><span class="kpi-sub" id="tNiftySub">&nbsp;</span></div>
+  <div class="kpi-box"><span class="kpi-label">Above 200-day average</span><span class="kpi-value c-cream" id="tLong">--</span><span class="kpi-sub" id="tLongSub">&nbsp;</span></div>
+  <div class="kpi-box"><span class="kpi-label">Above 50-day average</span><span class="kpi-value c-cream" id="tShort">--</span><span class="kpi-sub" id="tShortSub">&nbsp;</span></div>
+  <div class="kpi-box"><span class="kpi-label">Rose / fell today</span><span class="kpi-value c-cream" id="tMoves">--</span><span class="kpi-sub" id="tMovesSub">&nbsp;</span></div>
+  <div class="kpi-box"><span class="kpi-label">52-week highs / lows</span><span class="kpi-value c-cream" id="tExtremes">--</span><span class="kpi-sub" id="tExtremesSub">&nbsp;</span></div>
+  <div class="kpi-box"><span class="kpi-label">India VIX</span><span class="kpi-value c-cream" id="tVix">--</span><span class="kpi-sub" id="tVixSub">&nbsp;</span></div>
+</div>
+
+<div class="mi-main">
+  <div class="card">
+    <div class="card-header"><span class="card-title">Under the index</span><span class="card-badge" id="miDay">--</span></div>
+    <div class="mi-pane"><div class="mi-pane-head" id="hNifty"></div><div id="cNifty" style="height:200px" role="img" aria-label="NIFTY 50 and its 200-day average"></div></div>
+    <div class="mi-pane"><div class="mi-pane-head" id="hShare"></div><div id="cShare" style="height:160px" role="img" aria-label="Share of stocks above their 200-day and 50-day averages"></div></div>
+    <div class="mi-pane"><div class="mi-pane-head" id="hNew"></div><div id="cNew" style="height:120px" role="img" aria-label="Stocks at a 52-week closing high or low"></div></div>
+    <div class="mi-pane"><div class="mi-pane-head" id="hDips"></div><div id="cDips" style="height:140px" role="img" aria-label="Stocks in a dip deep enough for SJ to buy"></div></div>
+  </div>
+
+  <div class="mi-side">
+    <div class="card">
+      <div class="card-header"><span class="card-title">Sector strength against NIFTY</span></div>
+      <div class="mi-map" id="miMap"><div class="mi-empty">Loading…</div></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">Reading this page</span></div>
+      <div class="mi-note">
+        <p>NIFTY is an average, and a few heavyweights can hold it up while most stocks fall. This page counts the stocks themselves: the <span id="nStocks">119</span> large and mid caps SJ follows, one vote each.</p>
+        <p><b>It describes the market; it does not time it.</b> From 2008 to 2026, NIFTY's next 20 sessions averaged between +0.1% and +2.9% whatever share of stocks stood above their 200-day average. Its usual figure is +1.0%, and none of the differences were larger than chance.</p>
+        <p>The list is made of today's index members, and stocks that stayed in an index mostly did well. Older readings therefore look a little healthier than the market really was.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="mi-tables">
+  <div class="card">
+    <div class="card-header"><span class="card-title">Sectors, average of their stocks</span></div>
+    <div class="mi-scroll"><table class="mi-table" id="miSectors"></table></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><span class="card-title" id="miStocksTitle">All stocks</span>
+      <span class="mi-filter">
+        <input type="search" id="miFind" placeholder="Find a stock" aria-label="Find a stock">
+        <select id="miSector" aria-label="Sector"><option value="">All sectors</option></select>
+      </span>
+    </div>
+    <div class="mi-scroll"><table class="mi-table" id="miStocks"></table></div>
+  </div>
+</div>
+<div class="mi-tip" id="miTip" hidden></div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const $ = id => document.getElementById(id);
+const M = {data: null, asked: 0, sort: {miSectors: ['vs_nifty_m1', -1], miStocks: ['m1', -1]}};
+const COLORS = {nifty: '#4A90D9', average: '#8a8a97', long: '#CC8B14', short: '#8B5CF6', up: '#3DA06A', down: '#DC3545'};
+
+const signed = (v, digits = 1) => {
+  if (v == null) return '--';
+  const shown = Math.abs(v).toFixed(digits);
+  return (Number(shown) === 0 ? '' : v > 0 ? '+' : '−') + shown + '%';
+};
+const tone = v => v == null || Math.abs(v) < 0.05 ? '' : v > 0 ? 'c-green' : 'c-red';
+const day = iso => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-IN', {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'});
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+// ── Tiles ──
+function renderTiles(d) {
+  const t = d.today;
+  const flags = [];
+  if (d.provisional) flags.push('today\'s bar is still forming');
+  if (d.days_old > 5) flags.push(`prices are ${d.days_old} days old`);
+  if (d.missing && !d.provisional) flags.push(`Yahoo has no price for ${plural(d.missing, 'stock', 'stocks')} on this day yet, so they are left out`);
+  $('miAsOf').innerHTML = `<b>${day(d.as_of)}</b> · ${d.universe} stocks${flags.length ? ` · <span class="mi-flag">${flags.join(', ')}</span>` : ''}`;
+  $('nStocks').textContent = d.universe;
+
+  $('tNifty').textContent = fmt(t.nifty, 0);
+  $('tNiftySub').innerHTML = `<span class="${tone(t.nifty_change)}">${signed(t.nifty_change, 2)}</span> today` +
+    (t.nifty_vs200 == null ? '' : `, ${signed(t.nifty_vs200)} from its 200-day average`);
+  for (const [id, share] of [['tLong', t.above200], ['tShort', t.above50]]) {
+    $(id).textContent = share.now == null ? '--' : Math.round(share.now) + '%';
+    $(id + 'Sub').textContent = share.now == null ? 'Not enough history' : share.month_ago == null ? '' :
+      `${Math.round(share.week_ago)}% a week ago, ${Math.round(share.month_ago)}% a month ago`;
+  }
+  $('tMoves').innerHTML = `<span class="c-green">${t.up}</span> / <span class="c-red">${t.down}</span>`;
+  const flat = d.universe - d.missing - t.up - t.down;
+  $('tMovesSub').textContent = [flat > 0 ? `${flat} unchanged` : '', d.missing ? `${d.missing} without a price` : ''].filter(Boolean).join(', ') || 'every stock moved';
+  $('tExtremes').innerHTML = `<span class="c-green">${t.highs}</span> / <span class="c-red">${t.lows}</span>`;
+  $('tExtremesSub').textContent = 'closing prices, last 252 sessions';
+}
+
+async function loadVix() {
+  const d = await fetchJSON('/api/chart/^INDIAVIX?interval=1d');
+  const closes = d && !d._httpError && Array.isArray(d.bars) ? d.bars.map(b => b.close).filter(Number.isFinite) : [];
+  if (closes.length < 2) { $('tVixSub').textContent = 'Not available right now'; return; }
+  const now = closes[closes.length - 1], before = closes[closes.length - 2];
+  const below = closes.filter(v => v < now).length / closes.length * 100;
+  $('tVix').textContent = now.toFixed(1);
+  $('tVixSub').textContent = `${signed((now / before - 1) * 100)} today, above ${Math.round(below)}% of the last two years`;
+}
+
+// ── Charts: four panes, one time axis, one crosshair ──
+const panes = [];
+function makePane(id, last) {
+  const chart = newChart($(id), {
+    crosshair: {mode: LightweightCharts.CrosshairMode.Normal, horzLine: {visible: false, labelVisible: false}},
+    rightPriceScale: {minimumWidth: 58},
+    timeScale: {visible: Boolean(last)},
+    handleScale: {axisPressedMouseMove: {price: false}},
+  });
+  const pane = {chart, series: []};
+  panes.push(pane);
+  return pane;
+}
+const addTo = (pane, kind, options) => {
+  const series = pane.chart[`add${kind}Series`]({priceLineVisible: false, lastValueVisible: false, crosshairMarkerRadius: 3, ...options});
+  pane.series.push(series);
+  return series;
+};
+const whole = {type: 'custom', minMove: 1, formatter: v => String(Math.abs(Math.round(v)))};
+
+function buildCharts() {
+  const nifty = makePane('cNifty'), share = makePane('cShare'), fresh = makePane('cNew'), dips = makePane('cDips', true);
+  M.lines = {
+    nifty: addTo(nifty, 'Line', {color: COLORS.nifty, lineWidth: 2, priceFormat: {type: 'price', precision: 0, minMove: 1}}),
+    nifty_sma200: addTo(nifty, 'Line', {color: COLORS.average, lineWidth: 1, lineStyle: 2, priceFormat: {type: 'price', precision: 0, minMove: 1}}),
+    above200: addTo(share, 'Line', {color: COLORS.long, lineWidth: 2}),
+    above50: addTo(share, 'Line', {color: COLORS.short, lineWidth: 1}),
+    highs: addTo(fresh, 'Histogram', {color: COLORS.up, priceFormat: whole}),
+    lows: addTo(fresh, 'Histogram', {color: COLORS.down, priceFormat: whole}),
+    qualifying: addTo(dips, 'Histogram', {color: COLORS.up, priceFormat: whole}),
+  };
+  const percent = {priceFormat: {type: 'custom', minMove: 1, formatter: v => Math.round(v) + '%'},
+                   autoscaleInfoProvider: () => ({priceRange: {minValue: 0, maxValue: 100}})};
+  M.lines.above200.applyOptions(percent); M.lines.above50.applyOptions(percent);
+  share.chart.priceScale('right').applyOptions({scaleMargins: {top: 0.05, bottom: 0.05}});
+  // Always keep the sell-off line in view, so a few dips read as a few.
+  M.lines.qualifying.applyOptions({autoscaleInfoProvider: original => {
+    const info = original(), limit = M.data && M.data.sell_off.threshold;
+    if (info && info.priceRange && limit) info.priceRange.maxValue = Math.max(info.priceRange.maxValue, limit);
+    return info;
+  }});
+  let syncing = false;
+  panes.forEach(from => {
+    from.chart.timeScale().subscribeVisibleLogicalRangeChange(range => {
+      if (syncing || !range) return;
+      syncing = true;
+      panes.forEach(to => { if (to !== from) to.chart.timeScale().setVisibleLogicalRange(range); });
+      syncing = false;
+    });
+    from.chart.subscribeCrosshairMove(p => {
+      const dates = M.data ? M.data.series.dates : [];
+      const i = p && p.point && p.logical != null && dates[Math.round(p.logical)] ? Math.round(p.logical) : null;
+      renderReadout(i);
+      panes.forEach(to => {
+        if (to === from) return;
+        if (i == null) to.chart.clearCrosshairPosition(); else to.chart.setCrosshairPosition(0, dates[i], to.series[0]);
+      });
+    });
+  });
+}
+
+function renderCharts(d) {
+  if (!M.lines) buildCharts();
+  const {dates, ...values} = d.series;
+  for (const [name, series] of Object.entries(M.lines))
+    series.setData(dates.map((time, i) => values[name][i] == null ? {time} : {time, value: name === 'lows' ? -values[name][i] : values[name][i]}));
+  if (M.limit) M.lines.qualifying.removePriceLine(M.limit);
+  M.limit = d.sell_off.threshold ? M.lines.qualifying.createPriceLine({price: d.sell_off.threshold, color: COLORS.average, lineWidth: 1, lineStyle: 2,
+                                                                       axisLabelVisible: true, title: 'sell-off'}) : null;
+  panes.forEach(p => p.chart.timeScale().fitContent());
+  renderReadout(null);
+}
+
+function renderReadout(i) {
+  const s = M.data.series, at = i == null ? s.dates.length - 1 : i;
+  const key = (color, kind = '') => `<i class="mi-key ${kind}" style="${kind === 'bar' ? 'background' : 'border-color'}:${color}"></i>`;
+  const share = v => v == null ? '--' : Math.round(v) + '%';
+  $('miDay').textContent = day(s.dates[at]);
+  $('hNifty').innerHTML = `<span>${key(COLORS.nifty)}NIFTY 50 <b>${fmt(s.nifty[at], 0)}</b></span><span>${key(COLORS.average, 'dash')}200-day average <b>${fmt(s.nifty_sma200[at], 0)}</b></span>`;
+  $('hShare').innerHTML = `<span class="lead">Stocks above their average</span><span>${key(COLORS.long)}200-day <b>${share(s.above200[at])}</b></span><span>${key(COLORS.short)}50-day <b>${share(s.above50[at])}</b></span>`;
+  $('hNew').innerHTML = `<span class="lead">Stocks at a 52-week close</span><span>${key(COLORS.up, 'bar')}high <b>${s.highs[at]}</b></span><span>${key(COLORS.down, 'bar')}low <b>${s.lows[at]}</b></span>`;
+  const limit = M.data.sell_off.threshold;
+  $('hDips').innerHTML = `<span class="lead">Stocks SJ would buy</span><span>${key(COLORS.up, 'bar')}dips <b>${s.qualifying[at]}</b></span>` +
+    (limit ? `<span>${limit} or more on one day is a sell-off, where SJ has earned most</span>` : '');
+}
+
+// ── Sector map ──
+function renderMap(d) {
+  const box = $('miMap'), known = d.sectors.filter(s => s.vs_nifty_m1 != null && s.vs_nifty_m6 != null);
+  if (!known.length) { box.innerHTML = '<div class="mi-empty">Sectors need six months of history</div>'; return; }
+  const W = Math.max(280, box.clientWidth - 12), H = 300, pad = {l: 34, r: 12, t: 14, b: 32};
+  const reach = list => { const lo = Math.min(0, ...list), hi = Math.max(0, ...list), room = (hi - lo || 1) * 0.12; return [lo - room, hi + room]; };
+  const [x0, x1] = reach(known.map(s => s.vs_nifty_m6)), [y0, y1] = reach(known.map(s => s.vs_nifty_m1));
+  const X = v => pad.l + (v - x0) / (x1 - x0) * (W - pad.l - pad.r), Y = v => H - pad.b - (v - y0) / (y1 - y0) * (H - pad.t - pad.b);
+  const ticks = (lo, hi) => { const step = [1, 2, 5, 10, 20, 50].find(s => (hi - lo) / s <= 6) || 100, out = []; for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) out.push(v); return out; };
+  const text = (x, y, body, more = '') => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="10" fill="#8a8a97" ${more}>${body}</text>`;
+  let svg = ticks(x0, x1).map(v => `<line x1="${X(v)}" x2="${X(v)}" y1="${pad.t}" y2="${H - pad.b}" stroke="${v ? '#15151c' : '#3a3a48'}"/>` + text(X(v), H - pad.b + 13, signed(v, 0), 'text-anchor="middle"')).join('') +
+            ticks(y0, y1).map(v => `<line x1="${pad.l}" x2="${W - pad.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v ? '#15151c' : '#3a3a48'}"/>` + text(pad.l - 5, Y(v) + 3, signed(v, 0), 'text-anchor="end"')).join('');
+  const corner = (x, y, name, anchor) => text(x, y, name, `text-anchor="${anchor}" style="fill:var(--text-muted);font-size:11px"`);
+  svg += corner(W - pad.r - 4, pad.t + 12, 'Leading', 'end') + corner(pad.l + 4, pad.t + 12, 'Improving', 'start') +
+         corner(pad.l + 4, H - pad.b - 6, 'Lagging', 'start') + corner(W - pad.r - 4, H - pad.b - 6, 'Weakening', 'end') +
+         text((pad.l + W - pad.r) / 2, H - 4, 'Six months against NIFTY (up: last month)', 'text-anchor="middle"');
+  // Labels go to the first free side of their dot. Which dot chooses first decides how many fit, so
+  // several orders are tried; a label that still fits nowhere is left to the tooltip and the table.
+  const pen = document.createElement('canvas').getContext('2d');
+  pen.font = "10px 'DM Sans', sans-serif";
+  const dots = known.map(s => ({s, x: X(s.vs_nifty_m6), y: Y(s.vs_nifty_m1), w: pen.measureText(s.sector).width + 2}));
+  const fixed = dots.map(p => ({l: p.x - 6, r: p.x + 6, t: p.y - 6, b: p.y + 6}));
+  fixed.push({l: W - 70, r: W, t: pad.t, b: pad.t + 14}, {l: pad.l, r: pad.l + 62, t: pad.t, b: pad.t + 14},
+             {l: pad.l, r: pad.l + 50, t: H - pad.b - 16, b: H - pad.b}, {l: W - 76, r: W, t: H - pad.b - 16, b: H - pad.b});
+  const place = order => {
+    const taken = [...fixed], spots = new Map();
+    const free = b => b.l >= pad.l && b.r <= W - 2 && b.t >= 0 && b.b <= H - pad.b && !taken.some(o => b.l < o.r && b.r > o.l && b.t < o.b && b.b > o.t);
+    for (const p of order) {
+      const {x, y, w} = p;
+      const spot = [[x + 8, y + 3.5], [x - 8 - w, y + 3.5], [x - w / 2, y - 9], [x - w / 2, y + 16], [x + 6, y - 7], [x + 6, y + 14], [x - 6 - w, y - 7], [x - 6 - w, y + 14]]
+        .map(([l, base]) => ({l, base, r: l + w, t: base - 9, b: base + 3})).find(free);
+      if (spot) { taken.push({...spot, l: spot.l - 8, r: spot.r + 8}); spots.set(p, spot); }      // two names never read as one
+    }
+    return spots;
+  };
+  const labels = [dots, [...dots].sort((a, b) => b.w - a.w), [...dots].sort((a, b) => a.x - b.x), [...dots].sort((a, b) => a.y - b.y), [...dots].reverse()]
+    .map(place).reduce((best, next) => next.size > best.size ? next : best);
+  for (const [p, spot] of labels) p.label = `<text x="${spot.l.toFixed(1)}" y="${spot.base.toFixed(1)}" font-size="10" fill="#d4d4d8">${escHtml(p.s.sector)}</text>`;
+  svg += dots.map(p => `<g class="dot" tabindex="0" role="button" data-sector="${escHtml(p.s.sector)}" aria-label="${escHtml(p.s.sector)}, ${p.s.state}">
+    <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="13" fill="transparent" stroke="none" style="stroke:none"/>
+    <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="5" fill="${COLORS.nifty}" stroke="#0d0d11" stroke-width="2"/>${p.label || ''}</g>`).join('');
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${svg}</svg>`;
+  markSector();
+}
+
+const tip = $('miTip');
+function showTip(target, x, y) {
+  const s = M.data.sectors.find(row => row.sector === target.dataset.sector);
+  tip.innerHTML = `<b>${escHtml(s.sector)}</b> · ${s.state}<br>Last month ${signed(s.m1)}, against NIFTY ${signed(s.vs_nifty_m1)}<br>` +
+    `Six months ${signed(s.m6)}, against NIFTY ${signed(s.vs_nifty_m6)}<br>${plural(s.stocks, 'stock', 'stocks')}, ${s.above200 == null ? '--' : Math.round(s.above200) + '%'} above the 200-day average`;
+  tip.hidden = false;
+  tip.style.left = Math.min(x + 14, innerWidth - tip.offsetWidth - 8) + 'px';
+  tip.style.top = Math.max(8, y - tip.offsetHeight - 12) + 'px';
+}
+$('miMap').addEventListener('mousemove', e => { const dot = e.target.closest('.dot'); if (dot) showTip(dot, e.clientX, e.clientY); else tip.hidden = true; });
+$('miMap').addEventListener('mouseleave', () => tip.hidden = true);
+$('miMap').addEventListener('focusin', e => { const dot = e.target.closest('.dot'), r = dot.getBoundingClientRect(); showTip(dot, r.left, r.top); });
+$('miMap').addEventListener('focusout', () => tip.hidden = true);
+$('miMap').addEventListener('click', e => { const dot = e.target.closest('.dot'); if (dot) pickSector(dot.dataset.sector); });
+$('miMap').addEventListener('keydown', e => { const dot = e.target.closest('.dot'); if (dot && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pickSector(dot.dataset.sector); } });
+
+// ── Tables ──
+const move = (v, digits = 1) => `<td class="${tone(v)}">${signed(v, digits)}</td>`;
+const TABLES = {
+  miSectors: {
+    rows: () => M.data.sectors,
+    columns: [['sector', 'Sector', s => `<td><button type="button" class="mi-link" data-sector="${escHtml(s.sector)}">${escHtml(s.sector)}</button></td>`],
+      ['state', 'Now', s => `<td class="txt">${s.state || '--'}</td>`, true],
+      ['d1', 'Day', s => move(s.d1)], ['m1', 'Month', s => move(s.m1)], ['m6', '6 months', s => move(s.m6)],
+      ['vs_nifty_m1', 'vs NIFTY', s => move(s.vs_nifty_m1), false, 'Last month, minus NIFTY'],
+      ['above200', 'Above 200d', s => `<td>${s.above200 == null ? '--' : Math.round(s.above200) + '%'}</td>`, false, 'Share of its stocks above their 200-day average']],
+  },
+  miStocks: {
+    rows: () => {
+      const find = $('miFind').value.trim().toUpperCase(), sector = $('miSector').value;
+      return M.data.stocks.filter(s => (!sector || s.sector === sector) && (!find || s.symbol.includes(find)));
+    },
+    columns: [['symbol', 'Stock', s => `<td><a href="/chart?symbol=${encodeURIComponent(s.symbol)}">${escHtml(s.symbol)}</a>${s.qualifies ? '<span class="mi-tag">SJ dip</span>' : ''}</td>`],
+      ['sector', 'Sector', s => `<td class="txt">${escHtml(s.sector)}</td>`, true],
+      ['price', 'Price', s => `<td>${fmtPrice(s.price)}</td>`],
+      ['d1', 'Day', s => move(s.d1)], ['w1', 'Week', s => move(s.w1)], ['m1', 'Month', s => move(s.m1)], ['m6', '6 months', s => move(s.m6)],
+      ['vs200', 'vs 200-day', s => move(s.vs200), false, 'Distance from its 200-day average'],
+      ['off_high', 'Below high', s => `<td>${s.off_high == null ? '--' : Math.abs(s.off_high).toFixed(1) + '%'}</td>`, false, 'Distance below its highest close in 252 sessions'],
+      ['strength', 'Strength', s => `<td>${s.strength == null ? '--' : Math.round(s.strength)}</td>`, false, 'Six-month return ranked against the other stocks: 99 is the strongest']],
+  },
+};
+
+function renderTable(id) {
+  const {rows, columns} = TABLES[id], [by, dir] = M.sort[id];
+  const list = [...rows()].sort((a, b) => a[by] == null ? 1 : b[by] == null ? -1 : (typeof a[by] === 'string' ? a[by].localeCompare(b[by]) : a[by] - b[by]) * dir);
+  $(id).innerHTML = `<thead><tr>${columns.map(([key, label, , isText, title]) =>
+      `<th scope="col" class="${isText ? 'txt' : ''}" ${key === by ? `aria-sort="${dir > 0 ? 'ascending' : 'descending'}"` : ''}><button type="button" data-sort="${key}" title="${title || ''}">${label}</button></th>`).join('')}</tr></thead>
+    <tbody>${list.map(row => `<tr data-sector="${escHtml(row.sector)}">${columns.map(c => c[2](row)).join('')}</tr>`).join('') ||
+      `<tr><td colspan="${columns.length}" class="mi-empty" style="text-align:center">No stock matches</td></tr>`}</tbody>`;
+  if (id === 'miStocks') $('miStocksTitle').textContent = list.length === M.data.stocks.length ? `All ${list.length} stocks` : plural(list.length, 'stock', 'stocks');
+  markSector();
+}
+Object.keys(TABLES).forEach(id => $(id).addEventListener('click', e => {
+  const sort = e.target.closest('[data-sort]'), sector = e.target.closest('.mi-link');
+  if (sort) {
+    const key = sort.dataset.sort, [by, dir] = M.sort[id];
+    const first = ['symbol', 'sector', 'state'].includes(key) ? 1 : -1;
+    M.sort[id] = [key, by === key ? -dir : first];
+    renderTable(id);
+    $(id).querySelector(`[data-sort="${key}"]`).focus();
+  } else if (sector) pickSector(sector.dataset.sector);
+}));
+
+// Picking a sector anywhere filters the stock list; picking it again shows every stock.
+function pickSector(name) {
+  $('miSector').value = $('miSector').value === name ? '' : name;
+  renderTable('miStocks');
+}
+function markSector() {
+  const name = $('miSector').value;
+  document.querySelectorAll('.mi-map .dot, #miSectors tbody tr').forEach(el => el.classList.toggle('on', !!name && el.dataset.sector === name));
+}
+$('miSector').addEventListener('change', () => renderTable('miStocks'));
+$('miFind').addEventListener('input', () => renderTable('miStocks'));
+
+// ── Loading ──
+async function loadInternals(range) {
+  const asked = ++M.asked;
+  document.querySelectorAll('#miRange button').forEach(b => b.setAttribute('aria-pressed', b.dataset.range === range));
+  localStorage.setItem('jtc_internals_range', range);
+  const d = await fetchJSON('/api/internals?range=' + range);
+  if (asked !== M.asked) return;                  // a later click already asked for something else
+  if (!d || d._httpError) {
+    $('miAsOf').innerHTML = `<span class="mi-flag">${escHtml((d && d.error) || 'Could not load prices. Try again in a minute.')}</span>`;
+    return;
+  }
+  const first = !M.data;
+  M.data = d;
+  renderTiles(d);
+  renderCharts(d);
+  if (first) {
+    $('miSector').insertAdjacentHTML('beforeend', d.sectors.map(s => s.sector).sort().map(s => `<option>${escHtml(s)}</option>`).join(''));
+    new ResizeObserver(() => renderMap(M.data)).observe($('miMap').parentElement);
+  } else renderMap(d);
+  renderTable('miSectors'); renderTable('miStocks');
+}
+$('miRange').addEventListener('click', e => { const b = e.target.closest('button'); if (b) loadInternals(b.dataset.range); });
+
+const wanted = localStorage.getItem('jtc_internals_range');
+loadInternals(['6m', '1y', '3y', 'all'].includes(wanted) ? wanted : '1y');
+loadVix();
+poll(() => { if (M.data && M.data.provisional) loadInternals(M.data.range); }, 5 * 60);
+</script>
+{% endblock %}

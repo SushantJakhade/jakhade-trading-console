@@ -1,0 +1,69 @@
+services:
+  app:
+    build: .
+    image: jtc:latest
+    container_name: jtc_app
+    ports:
+      # Loopback only: the app is reached through nginx (or an SSH tunnel), never
+      # directly from the network.
+      - "127.0.0.1:5050:5050"
+    env_file:
+      - .env
+    environment:
+      # Pinned here so a development value in .env cannot weaken a deployment
+      # (default admin, non-Secure cookies, no HSTS). These override env_file.
+      FLASK_ENV: production
+      TRADING_MODE: paper
+      # Only local processes can reach the published loopback port, and Docker
+      # rewrites their source address, so trust forwarded headers from any peer
+      # and exactly one proxy hop (nginx).
+      FORWARDED_ALLOW_IPS: "*"
+      TRUSTED_PROXY_HOPS: "1"
+    volumes:
+      # JTC_DATA_DIR: database, accounts, engine state, caches and logs
+      - jtc_data:/app/data
+      # daily database backups, also visible on the host
+      - ./backups:/app/data/backups
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:5050/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1G
+
+  # Optional Nginx reverse proxy (run: docker compose --profile proxy up)
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: jtc_nginx
+    profiles: ["proxy"]
+    depends_on:
+      - app
+    # Host networking lets nginx.conf's upstream 127.0.0.1:5050 reach the app's
+    # loopback-published port, so the same nginx.conf serves Docker and systemd
+    # installs. It binds 80/443 on the host directly.
+    network_mode: host
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/jtc.conf:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    restart: unless-stopped
+
+volumes:
+  jtc_data:

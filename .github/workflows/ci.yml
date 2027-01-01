@@ -1,0 +1,123 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  schedule:
+    - cron: "30 21 * * *"   # nightly 03:00 IST: full gate + load test
+  workflow_dispatch:
+
+env:
+  E2E_ADMIN_PASSWORD: Ci-E2e-Admin-Passw0rd!
+  E2E_SECRET: ci-e2e-only-not-a-deployment-secret
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt -c constraints.txt
+
+      - name: Lint (ruff)
+        run: ruff check .
+
+      - name: Tests with coverage gate
+        env:
+          JTC_REQUIRE_GUNICORN: "1"   # the production boot test must run, not skip
+        # "." collects the root regression files (tests.py, test_*.py) and tests/.
+        run: python -m pytest . -n auto -m "not e2e" --cov --cov-report=term --cov-report=xml --tb=short
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-xml
+          path: coverage.xml
+
+      - name: Smoke import
+        env:
+          FLASK_SECRET_KEY: ci-smoke-only-not-a-deployment-secret
+        run: |
+          python -c "import dashboard, paper_trader, backtest, symbol_search, reports, monitoring, scheduler"
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install scanners
+        run: pip install bandit pip-audit
+      - name: Bandit (report medium, fail on high)
+        run: |
+          bandit -q -r . -x ./tests -ll --exit-zero
+          bandit -q -r . -x ./tests -lll
+      - name: Dependency CVEs (pip-audit)
+        run: pip-audit -r constraints.txt
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: [test, security]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t jtc:ci .
+      - name: Start paper-mode container
+        run: |
+          docker run -d --name jtc -p 5050:5050 \
+            -e FLASK_SECRET_KEY=$E2E_SECRET -e TRADING_MODE=paper \
+            -e DEFAULT_ADMIN_USERNAME=admin -e DEFAULT_ADMIN_PASSWORD=$E2E_ADMIN_PASSWORD \
+            -e SESSION_COOKIE_SECURE=false jtc:ci
+          for i in $(seq 1 30); do curl -sf http://localhost:5050/api/health && break; sleep 2; done
+          curl -f http://localhost:5050/api/health || (docker logs jtc && exit 1)
+          # The deployed container must trade, not just serve pages.
+          curl -s http://localhost:5050/api/health | grep -q '"engine_running":true' || (docker logs jtc && exit 1)
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install e2e tooling
+        run: |
+          pip install -r requirements-dev.txt -c constraints.txt
+          python -m playwright install --with-deps chromium
+      - name: Browser e2e
+        env:
+          JTC_E2E_URL: http://localhost:5050
+          JTC_E2E_USER: admin
+          JTC_E2E_PASSWORD: ${{ env.E2E_ADMIN_PASSWORD }}
+        run: python -m pytest tests/e2e -m e2e --tb=short
+      - name: Load test (nightly / manual only)
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        env:
+          JTC_LOAD_USER: admin
+          JTC_LOAD_PASSWORD: ${{ env.E2E_ADMIN_PASSWORD }}
+        run: locust -f locustfile.py --headless -H http://localhost:5050 -u 50 -r 10 -t 2m --csv locust
+      - name: Upload load-test results
+        if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-artifact@v4
+        with:
+          name: locust
+          path: locust_*.csv
+      - name: Container logs
+        if: failure()
+        run: docker logs jtc
+      - name: Stop container
+        if: always()
+        run: docker stop jtc || true

@@ -1,0 +1,1964 @@
+{% extends "base.html" %}
+{% set needs_charts = true %}
+{% block title %}SJ Algo — Jakhade Trading Console{% endblock %}
+{% block page_title %}SJ Algo{% endblock %}
+
+{% block extra_styles %}
+<style>
+/* ═══════════════════════════════════════════════════════════
+   SJ ALGO v2 — QUALITY DIP REVERSAL
+═══════════════════════════════════════════════════════════ */
+
+/* ── Hero ── */
+.sj-hero {
+  background: linear-gradient(135deg, rgba(46,125,80,0.10) 0%, rgba(139,92,246,0.06) 50%, rgba(46,125,80,0.04) 100%);
+  border: 1px solid var(--green);
+  border-radius: var(--radius);
+  padding: 16px 20px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.sj-hero-left { display:flex; align-items:center; gap:16px; }
+.sj-logo-mark {
+  width:48px; height:48px;
+  background: linear-gradient(135deg, var(--green) 0%, #50C878 100%);
+  border-radius: 10px;
+  display:flex; align-items:center; justify-content:center;
+  font-family:var(--serif); font-size:22px; color:#fff; font-weight:700;
+  box-shadow: 0 4px 20px rgba(46,125,80,0.3);
+}
+.sj-hero-title { font-family:var(--serif); font-size:22px; color:var(--cream); }
+.sj-version { font-family:var(--mono); font-size:10px; color:var(--green-light); border:1px solid var(--green); border-radius:3px; padding:1px 5px; vertical-align:4px; }
+.sj-hero-sub { font-family:var(--mono); font-size:9px; color:var(--text-dim); letter-spacing:1.5px; margin-top:2px; }
+.sj-hero-actions { display:flex; gap:8px; }
+.sj-hero-status { display:flex; gap:10px; align-items:center; flex-wrap:wrap; font-family:var(--mono); font-size:10px; }
+.status-dot { width:6px; height:6px; border-radius:50%; display:inline-block; margin-right:4px; }
+.status-dot.live { background:var(--green); box-shadow:0 0 6px var(--green); animation: blink 2s infinite; }
+.status-dot.off { background:var(--text-dim); }
+.status-dot.warn { background:var(--amber); }
+.sj-news-status { padding:4px 7px; border:1px solid var(--border-hi); border-radius:3px; color:var(--text-dim); }
+.sj-news-status.watch { border-color:var(--amber); color:var(--amber); }
+.sj-news-status.caution,.sj-news-status.panic { border-color:var(--red); color:var(--red); }
+@keyframes blink { 0%,100%{opacity:1}50%{opacity:0.3} }
+
+.regime-pill {
+  display:inline-flex; align-items:center; gap:5px;
+  padding:4px 10px; border-radius:12px;
+  font-family:var(--mono); font-size:10px; font-weight:600; border:1px solid;
+}
+.regime-up { border-color:var(--green); color:var(--green-light); background:var(--green-glow); }
+.regime-down { border-color:var(--red); color:var(--red); background:var(--red-dim); }
+.regime-range { border-color:var(--amber); color:var(--amber); background:var(--amber-dim); }
+
+#regimeBanner .sj-note { margin:8px 12px 0; }
+.sj-note { font-family:var(--mono); font-size:9px; color:var(--text-dim); line-height:1.6; letter-spacing:0.3px; }
+.sj-strip { padding:8px 12px; margin:-4px 0 14px; border:1px dashed var(--border-hi); border-radius:var(--radius); }
+.sj-banner { margin:10px 12px 0; padding:10px 12px; border-radius:var(--radius); font-size:11px; line-height:1.5; }
+.sj-banner.off { border:1px solid var(--red); background:var(--red-dim); color:var(--text); }
+.sj-banner.on { border:1px solid var(--green); background:var(--green-glow); color:var(--text); }
+.sub-head { font-family:var(--mono); font-size:8px; letter-spacing:1.5px; color:var(--text-dim); text-transform:uppercase; padding:12px 12px 6px; }
+
+/* ── Tabs ── */
+.sj-tabs { display:flex; gap:0; margin-bottom:16px; border-bottom: 1px solid var(--border); overflow-x:auto; }
+.sj-tab {
+  padding:10px 18px; cursor:pointer; background:none; border:none;
+  font-family:var(--mono); font-size:10px; letter-spacing:1.5px;
+  color:var(--text-dim); border-bottom:2px solid transparent;
+  transition: all 0.15s; white-space:nowrap; text-transform:uppercase;
+}
+.sj-tab:hover { color:var(--text); background:var(--bg-hover); }
+.sj-tab.active { color:var(--green-light); border-bottom-color:var(--green); }
+.sj-panel { display:none; }
+.sj-panel.active { display:block; animation: fadeIn 0.2s ease-out; }
+@keyframes fadeIn { from{opacity:0;transform:translateY(4px)} to{opacity:1;transform:translateY(0)} }
+
+/* ── Tables ── */
+.table-wrap { overflow-x:auto; }
+.trade-table { width:100%; border-collapse:collapse; font-family:var(--mono); font-size:10px; }
+.trade-table th {
+  padding:8px 10px; text-align:left; font-size:8px; letter-spacing:1.5px; font-weight:500;
+  color:var(--text-dim); border-bottom:1px solid var(--border); background:var(--bg-panel);
+  position:sticky; top:0; text-transform:uppercase; white-space:nowrap;
+}
+.trade-table th.sortable { cursor:pointer; }
+.trade-table th.num, .trade-table td.num { text-align:right; }
+.trade-table td { padding:6px 10px; border-bottom:1px solid var(--border); white-space:nowrap; }
+.trade-table tr:hover td { background:var(--bg-hover); }
+.trade-table tr.hl td { background:var(--green-glow); }
+.sym { font-weight:600; color:var(--cream); }
+.row-links a { color:var(--text-dim); text-decoration:none; margin-left:8px; font-size:9px; }
+.row-links a:hover { color:var(--green-light); }
+
+/* ── Paper book ── */
+.book-kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:1px; background:var(--border); border-bottom:1px solid var(--border); }
+.book-kpi { background:var(--bg-card); padding:10px 12px; }
+.book-kpi .l { font-family:var(--mono); font-size:8px; letter-spacing:1.5px; color:var(--text-dim); text-transform:uppercase; }
+.book-kpi .v { font-family:var(--mono); font-size:15px; color:var(--text-bright); margin-top:3px; }
+
+/* ── Backtest settings ── */
+.param-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+.param-grid label { display:flex; flex-direction:column; gap:4px; font-family:var(--mono); font-size:8px; letter-spacing:1px; color:var(--text-dim); text-transform:uppercase; }
+.param-grid .input { padding:6px 8px; font-size:11px; }
+.param-grid label.check { flex-direction:row; align-items:center; gap:6px; grid-column:span 2; font-size:9px; text-transform:none; letter-spacing:0.3px; }
+.rules li { margin:0 0 8px 16px; font-size:11px; line-height:1.55; color:var(--text); }
+.rules b { color:var(--cream); }
+
+/* ── Chat ── */
+.chat-container { display:flex; flex-direction:column; height:440px; }
+.chat-messages { flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:10px; }
+.chat-msg { max-width:92%; padding:10px 14px; border-radius:12px; font-size:12px; line-height:1.5; animation: fadeIn 0.2s ease-out; }
+.chat-msg.bot { align-self:flex-start; background:var(--bg-row); border:1px solid var(--border); color:var(--text); border-bottom-left-radius:4px; }
+.chat-msg.user { align-self:flex-end; background:var(--green); color:#fff; border-bottom-right-radius:4px; }
+.chat-msg .msg-label { font-family:var(--mono); font-size:8px; letter-spacing:1.5px; text-transform:uppercase; margin-bottom:4px; opacity:0.6; }
+.chat-msg.bot .msg-label { color:var(--green-light); }
+.chat-msg code { background:rgba(255,255,255,0.08); padding:1px 5px; border-radius:3px; font-family:var(--mono); font-size:11px; }
+.chat-input-row { display:flex; gap:8px; padding:10px 12px; border-top:1px solid var(--border); background:var(--bg-panel); }
+.chat-input-row input {
+  flex:1; min-width:0; font-family:var(--sans); font-size:12px; padding:10px 14px; background:var(--bg-input);
+  border:1px solid var(--border); border-radius:20px; color:var(--text); outline:none;
+}
+.chat-input-row input:focus { border-color:var(--green); }
+.chat-send { width:40px; height:40px; flex-shrink:0; border-radius:50%; background:var(--green); border:none; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+.chat-send:hover { background:var(--green-light); }
+.chat-send svg { stroke:#fff; fill:none; }
+.chat-chips { display:flex; gap:6px; flex-wrap:wrap; padding:0 12px 10px; }
+.chat-chip { font-family:var(--mono); font-size:9px; padding:3px 8px; border:1px solid var(--border-hi); border-radius:10px; color:var(--text-dim); background:none; cursor:pointer; }
+.chat-chip:hover { border-color:var(--green); color:var(--green-light); }
+.typing-dots { display:inline-flex; gap:3px; padding:4px 0; }
+.typing-dots span { width:6px; height:6px; border-radius:50%; background:var(--green-light); opacity:0.4; animation:typingBounce 1s infinite; }
+.typing-dots span:nth-child(2) { animation-delay:0.15s; }
+.typing-dots span:nth-child(3) { animation-delay:0.3s; }
+@keyframes typingBounce { 0%,60%,100%{transform:translateY(0);opacity:0.4} 30%{transform:translateY(-4px);opacity:1} }
+
+/* ── Charts ── */
+.chart-wrap { position:relative; width:100%; background:var(--bg-card); overflow:hidden; }
+.chart-wrap canvas { width:100%; display:block; }
+
+/* ── Stats ── */
+.stats-grid { display:grid; gap:0; }
+.stat-row { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:6px 10px; font-family:var(--mono); font-size:11px; border-bottom:1px solid var(--border); }
+.stat-label { color:var(--text-dim); }
+.stat-value { color:var(--text); font-weight:600; text-align:right; }
+
+/* ── Gauge ── */
+.gauge-container { position:relative; width:120px; height:120px; margin:0 auto; }
+.gauge-label { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); text-align:center; }
+.gauge-value { font-family:var(--mono); font-size:22px; font-weight:700; }
+.gauge-sub { font-family:var(--mono); font-size:8px; color:var(--text-dim); letter-spacing:1.5px; text-transform:uppercase; margin-top:2px; }
+
+/* ── Monte Carlo ── */
+.mc-stat-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+.mc-stat-box { background:var(--bg-row); border:1px solid var(--border); border-radius:var(--radius); padding:10px; text-align:center; }
+.mc-stat-val { font-family:var(--mono); font-size:16px; font-weight:700; }
+.mc-stat-label { font-family:var(--mono); font-size:8px; color:var(--text-dim); letter-spacing:1px; margin-top:2px; text-transform:uppercase; }
+
+/* ── Research log ── */
+.research-date { position:sticky; top:0; z-index:1; background:var(--bg-card); font-family:var(--mono); font-size:9px; letter-spacing:1.2px; color:var(--text-dim); padding:9px 12px 7px; border-bottom:1px solid var(--border); }
+.research-item { padding:10px 12px; border-bottom:1px solid var(--border); }
+.research-item:last-child { border-bottom:none; }
+.research-item .t { font-family:var(--mono); font-size:9px; letter-spacing:1.2px; color:var(--cream); text-transform:uppercase; }
+.research-item .d { font-size:11px; color:var(--text); line-height:1.55; margin-top:4px; }
+.research-item .n { font-family:var(--mono); font-size:10px; color:var(--text-dim); margin-top:4px; }
+.verdict { display:inline-block; font-family:var(--mono); font-size:8px; letter-spacing:1px; padding:1px 6px; border-radius:3px; margin-left:6px; vertical-align:1px; }
+.verdict.pass { color:var(--green-light); border:1px solid var(--green); }
+.verdict.fail { color:var(--red); border:1px solid var(--red); }
+.verdict.option { color:var(--amber); border:1px solid var(--amber); }
+
+.empty-inline { padding:24px 12px; text-align:center; font-size:11px; color:var(--text-dim); }
+
+@media(max-width:1100px) { .param-grid { grid-template-columns:repeat(2,1fr); } }
+@media(max-width:900px) {
+  .mc-stat-grid { grid-template-columns:repeat(2,1fr); }
+  .book-kpis { grid-template-columns:repeat(2,1fr); }
+  .sj-hero-actions { width:100%; }
+}
+
+/* ── Edge audit ── */
+.hon-wrap { display:grid; grid-template-columns:180px 1fr; gap:0; }
+.hon-grade { display:flex; flex-direction:column; align-items:center; justify-content:flex-start; padding:24px 12px; border-right:1px solid var(--border); text-align:center; }
+.hon-letter { font-family:var(--serif); font-size:64px; line-height:1; }
+.hon-letter.g-A, .hon-letter.g-B { color:var(--green-bright); }
+.hon-letter.g-C { color:var(--amber); }
+.hon-letter.g-D, .hon-letter.g-F { color:var(--red); }
+.hon-score { font-family:var(--mono); font-size:11px; color:var(--text-dim); margin-top:6px; }
+.hon-cap { font-size:10px; color:var(--amber); margin-top:8px; line-height:1.5; }
+.hon-checks { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); }
+.hon-check { padding:10px 12px; border-bottom:1px solid var(--border); border-right:1px solid var(--border); }
+.hon-check .t { font-family:var(--mono); font-size:9px; letter-spacing:1.2px; color:var(--cream); text-transform:uppercase; display:flex; justify-content:space-between; gap:8px; }
+.hon-check .e { font-size:11px; color:var(--text); line-height:1.5; margin-top:5px; }
+.hon-check .x { font-size:10px; color:var(--text-dim); line-height:1.5; margin-top:4px; }
+.chip { font-family:var(--mono); font-size:8px; letter-spacing:1px; padding:1px 6px; border-radius:3px; border:1px solid; white-space:nowrap; text-transform:uppercase; }
+.chip.pass, .chip.EARNS_ITS_KEEP { color:var(--green-light); border-color:var(--green); }
+.chip.warn, .chip.NO_CLEAR_EFFECT { color:var(--amber); border-color:var(--amber); }
+.chip.fail, .chip.COSTS_YOU_MONEY { color:var(--red); border-color:var(--red); }
+.chip.not_tested, .chip.NOT_ENOUGH_EVIDENCE { color:var(--text-dim); border-color:var(--border-hi); }
+.ghost-headline { margin:10px 12px; padding:10px 12px; border-radius:var(--radius); border:1px solid var(--border-hi); font-size:12px; line-height:1.5; color:var(--text-bright); }
+.ghost-headline.bad { border-color:var(--red); background:var(--red-dim); }
+.ghost-headline.good { border-color:var(--green); background:var(--green-glow); }
+.ci-track { position:relative; height:12px; width:110px; background:var(--bg-row); border-radius:3px; }
+.ci-track .zero { position:absolute; top:-2px; bottom:-2px; width:1px; background:var(--text-dim); }
+.ci-track .band { position:absolute; top:3px; height:6px; border-radius:3px; }
+.ci-track .mean { position:absolute; top:0; width:2px; height:12px; background:var(--cream); }
+.trade-table tr.ghost-row { cursor:pointer; }
+.trade-table tr.ghost-row:hover td { background:var(--bg-hover); }
+.ghost-gate-desc { font-size:10px; color:var(--text-dim); }
+#ghostRows .chip { white-space:normal; display:inline-block; max-width:90px; text-align:center; line-height:1.4; }
+@media (max-width: 720px) {
+  .hon-wrap { grid-template-columns:1fr; }
+  .hon-grade { border-right:none; border-bottom:1px solid var(--border); }
+}
+.pp-chip { font-family:var(--mono); font-size:8px; letter-spacing:1px; padding:1px 6px; border-radius:3px; border:1px solid var(--blue); color:var(--blue); margin-left:6px; cursor:help; white-space:nowrap; }
+.pp-chip.bad { border-color:var(--red); color:var(--red); }
+.pp-out { margin:0 12px 12px; padding:10px 12px; border:1px solid var(--border-hi); border-radius:var(--radius); font-size:11px; line-height:1.6; }
+.pp-out.REPRODUCED { border-color:var(--green); background:var(--green-glow); }
+.pp-out.DRIFTED { border-color:var(--amber); background:var(--amber-dim); }
+.pp-out.UNVERIFIABLE { border-color:var(--red); background:var(--red-dim); }
+.pp-out ul { margin:4px 0 0; padding-left:18px; }
+.ev-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:0; border-bottom:1px solid var(--border); }
+.ev-cell { padding:10px 12px; border-right:1px solid var(--border); }
+.ev-cell .t { font-family:var(--mono); font-size:8px; letter-spacing:1.3px; color:var(--text-dim); text-transform:uppercase; }
+.ev-cell .v { font-family:var(--mono); font-size:16px; margin-top:4px; }
+.ev-cell .s { font-size:10px; color:var(--text-dim); margin-top:3px; line-height:1.5; }
+/* Lab: the parameter map */
+.lab-controls { display:flex; flex-wrap:wrap; gap:10px 14px; align-items:flex-end; padding:12px; border-bottom:1px solid var(--border); }
+.lab-controls label { display:flex; flex-direction:column; gap:4px; font-family:var(--mono); font-size:8px; letter-spacing:1px; color:var(--text-dim); text-transform:uppercase; }
+.lab-controls select.input { padding:6px 8px; font-size:11px; min-width:210px; }
+.seg { display:inline-flex; border:1px solid var(--border-hi); border-radius:var(--radius); overflow:hidden; }
+.seg button { background:none; border:0; border-right:1px solid var(--border); color:var(--text-dim); font-family:var(--mono); font-size:10px; padding:7px 10px; cursor:pointer; }
+.seg button:last-child { border-right:0; }
+.seg button:hover { color:var(--text); background:var(--bg-hover); }
+.seg button[aria-pressed="true"] { color:var(--cream); background:var(--green-glow); }
+.lab-wrap { display:grid; grid-template-columns:minmax(0,1fr) 270px; }
+.lab-map { padding:14px 12px 10px; overflow-x:auto; min-height:300px; transition:opacity .15s; }
+.lab-map.busy { opacity:.45; }
+.lab-grid { border-collapse:separate; border-spacing:2px; width:100%; }
+.lab-grid th { font-family:var(--mono); font-size:10px; font-weight:400; color:var(--text-dim); padding:4px 6px; white-space:nowrap; }
+.lab-grid th.y { text-align:right; }
+.lab-grid .axis { font-size:9px; letter-spacing:1px; text-transform:uppercase; color:var(--text-dim); text-align:left; }
+.lab-grid .axis.down { width:112px; white-space:normal; line-height:1.5; text-align:right; vertical-align:bottom; }
+.lab-grid td { padding:0; }
+.lab-cell { display:block; width:100%; min-width:46px; height:32px; border:0; border-radius:3px; font-family:var(--mono); font-size:11px; cursor:pointer; position:relative; }
+.lab-cell:hover, .lab-cell:focus-visible { filter:brightness(1.18); outline:1px solid var(--text-bright); outline-offset:0; }
+.lab-cell.now { box-shadow:0 0 0 2px var(--cream); z-index:1; }
+.lab-cell.winner { box-shadow:0 0 0 2px var(--amber); z-index:1; }
+.lab-cell.thin { opacity:.55; }
+.lab-legend { display:flex; flex-wrap:wrap; gap:6px 18px; align-items:center; padding:8px 14px 12px; font-size:10px; color:var(--text-dim); }
+.lab-legend .ramp { display:inline-block; width:120px; height:8px; border-radius:4px; margin:0 6px; vertical-align:middle; }
+.lab-legend .key { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:6px; vertical-align:-2px; }
+.lab-reading { border-left:1px solid var(--border); }
+.lab-fact { padding:11px 14px; border-bottom:1px solid var(--border); }
+.lab-fact .t { font-family:var(--mono); font-size:8px; letter-spacing:1.2px; color:var(--text-dim); text-transform:uppercase; }
+.lab-fact .v { font-size:19px; color:var(--text-bright); margin-top:3px; }
+.lab-fact .s { font-size:11px; color:var(--text-dim); line-height:1.5; margin-top:3px; }
+.lab-tip { position:fixed; z-index:60; pointer-events:none; background:var(--bg-panel); border:1px solid var(--border-hi); border-radius:var(--radius); box-shadow:var(--shadow-lg); padding:9px 11px; font-size:11px; line-height:1.55; max-width:270px; }
+.lab-tip table { border-collapse:collapse; margin-top:4px; }
+.lab-tip td, .lab-tip th { padding:1px 0 1px 12px; text-align:right; font-family:var(--mono); font-size:10px; color:var(--text-bright); font-weight:400; }
+.lab-tip th { color:var(--text-dim); } .lab-tip td:first-child, .lab-tip th:first-child { text-align:left; padding-left:0; color:var(--text-dim); }
+.lab-rules { font-family:var(--mono); font-size:10px; color:var(--amber); margin-top:8px; }
+.lab-rules button { background:none; border:0; color:var(--green-light); font:inherit; cursor:pointer; padding:0 0 0 8px; text-decoration:underline; }
+@media (max-width: 980px) { .lab-wrap { grid-template-columns:1fr; } .lab-reading { border-left:0; border-top:1px solid var(--border); } }
+/* The edge in samples that never shaped the rules */
+.travel { padding:4px 12px 12px; display:grid; grid-template-columns:auto 1fr; gap:9px 12px; align-items:center; }
+.travel .who { font-size:11px; color:var(--text); line-height:1.35; }
+.travel .who span { display:block; font-size:10px; color:var(--text-dim); }
+.travel .bars { position:relative; height:30px; }
+.travel .bar { position:absolute; height:12px; }
+.travel .bar { border-radius:0 4px 4px 0; }
+.travel .bar.neg { border-radius:4px 0 0 4px; }
+.travel .bar.sj { top:1px; background:var(--green-light); }
+.travel .bar.rnd { top:16px; background:var(--text-dim); }
+.travel .num { position:absolute; font-family:var(--mono); font-size:10px; color:var(--text-bright); white-space:nowrap; line-height:14px; }
+.travel .base { position:absolute; top:-3px; bottom:-3px; width:1px; background:var(--border-hi); }
+.travel-head { font-family:var(--mono); font-size:9px; letter-spacing:1.2px; color:var(--text-dim); padding:12px 12px 0; }
+.travel-legend { display:flex; gap:16px; padding:8px 12px 6px; font-size:10px; color:var(--text-dim); }
+.travel-legend i { display:inline-block; width:12px; height:8px; border-radius:2px; margin-right:6px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- ══════════════ HERO ══════════════ -->
+<div class="sj-hero">
+  <div class="sj-hero-left">
+    <div class="sj-logo-mark">SJ</div>
+    <div>
+      <div class="sj-hero-title">SJ Algo <span class="sj-version">v2</span></div>
+      <div class="sj-hero-sub">QUALITY DIP REVERSAL · DAILY SWING · NSE CASH · PAPER ONLY</div>
+    </div>
+  </div>
+  <div class="sj-hero-status">
+    <span title="SJ v2 paper book"><span class="status-dot off" id="bookDot"></span><span id="bookState" style="color:var(--text-dim)">BOOK --</span></span>
+    <span class="regime-pill regime-range" id="regimePill" title="NIFTY 50 vs its 200-day average">REGIME --</span>
+    <span class="sj-news-status" id="sjNewsRegime">NEWS --</span>
+  </div>
+  <div class="sj-hero-actions">
+    <button class="btn btn-primary" onclick="runSJBacktest(this)">
+      <svg viewBox="0 0 24 24" width="14" height="14" style="stroke:#fff;fill:none;vertical-align:-2px;margin-right:4px"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      RUN BACKTEST
+    </button>
+    <button class="btn" onclick="loadSetups()">
+      <svg viewBox="0 0 24 24" width="14" height="14" style="stroke:currentColor;fill:none;vertical-align:-2px;margin-right:4px"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      REFRESH SETUPS
+    </button>
+  </div>
+</div>
+
+<!-- ══════════════ KPI ROW ══════════════ -->
+<div class="kpi-grid kpi-grid-6 mb-md">
+  <div class="kpi-box"><div class="kpi-label">CAGR</div><div class="kpi-value" id="kCagr">--</div><div class="kpi-sub" id="kCagrSub">NIFTY --</div></div>
+  <div class="kpi-box"><div class="kpi-label">SHARPE</div><div class="kpi-value c-blue" id="kSharpe">--</div><div class="kpi-sub" id="kSharpeSub">NIFTY --</div></div>
+  <div class="kpi-box"><div class="kpi-label">MAX DRAWDOWN</div><div class="kpi-value c-amber" id="kDD">--</div><div class="kpi-sub" id="kDDSub">NIFTY --</div></div>
+  <div class="kpi-box"><div class="kpi-label">WIN RATE</div><div class="kpi-value c-green" id="kWin">--</div><div class="kpi-sub" id="kWinSub">--</div></div>
+  <div class="kpi-box"><div class="kpi-label">AVG TRADE (NET)</div><div class="kpi-value" id="kAvg">--</div><div class="kpi-sub" id="kAvgSub">--</div></div>
+  <div class="kpi-box"><div class="kpi-label">TIME IN MARKET</div><div class="kpi-value c-cream" id="kExpo">--</div><div class="kpi-sub" id="kExpoSub">--</div></div>
+</div>
+<div class="sj-note sj-strip" id="btStrip">Loading backtest on {{ sj.universe_size }} NSE stocks…</div>
+
+<!-- ══════════════ TABS ══════════════ -->
+<div class="sj-tabs" id="sjTabs" role="tablist">
+  <button class="sj-tab active" data-tab="command" role="tab">Command Center</button>
+  <button class="sj-tab" data-tab="analytics" role="tab">Analytics</button>
+  <button class="sj-tab" data-tab="validation" role="tab">Validation</button>
+  <button class="sj-tab" data-tab="lab" role="tab">Lab</button>
+  <button class="sj-tab" data-tab="audit" role="tab">Edge Audit</button>
+  <button class="sj-tab" data-tab="risk" role="tab">Risk Lab</button>
+  <button class="sj-tab" data-tab="montecarlo" role="tab">Monte Carlo</button>
+  <button class="sj-tab" data-tab="trades" role="tab">Trade Log</button>
+</div>
+
+<!-- ══════════════ TAB 1: COMMAND CENTER ══════════════ -->
+<div class="sj-panel active" id="panel-command">
+  <div class="grid-2 gap-md">
+    <!-- SETUPS -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">TODAY'S SETUPS</span>
+        <span style="display:flex;gap:8px;align-items:center;">
+          <span class="card-badge" id="setupAsOf">--</span>
+          <button class="btn btn-sm" onclick="loadSetups()">REFRESH</button>
+        </span>
+      </div>
+      <div id="regimeBanner"></div>
+      <div class="table-wrap" style="max-height:300px;overflow-y:auto;">
+        <table class="trade-table">
+          <thead><tr><th>Symbol</th><th class="num">5D move</th><th class="num">Depth</th><th class="num">vs 200-DMA</th><th class="num">Price</th><th class="num">Stop ≈</th><th></th></tr></thead>
+          <tbody id="setupRows"><tr><td colspan="7" class="empty-inline"><div class="spinner"></div></td></tr></tbody>
+        </table>
+      </div>
+      <div class="sub-head">Close to triggering (above 200-DMA, within 2% of the dip rule)</div>
+      <div class="table-wrap" style="max-height:180px;overflow-y:auto;">
+        <table class="trade-table">
+          <tbody id="nearRows"><tr><td class="empty-inline">--</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- PAPER BOOK -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">SJ v2 PAPER BOOK</span>
+        <span class="card-badge" id="bookAsOf">--</span>
+      </div>
+      <div class="book-kpis">
+        <div class="book-kpi"><div class="l">Equity</div><div class="v" id="bkEquity">--</div></div>
+        <div class="book-kpi"><div class="l">Return</div><div class="v" id="bkReturn">--</div></div>
+        <div class="book-kpi"><div class="l">Cash</div><div class="v" id="bkCash">--</div></div>
+        <div class="book-kpi"><div class="l">Closed / Win</div><div class="v" id="bkClosed">--</div></div>
+      </div>
+      <div class="table-wrap" style="max-height:200px;overflow-y:auto;">
+        <table class="trade-table">
+          <thead><tr><th>Open</th><th class="num">Qty</th><th class="num">Entry</th><th class="num">Last</th><th class="num">P&amp;L</th><th class="num">Stop</th><th class="num">Days</th></tr></thead>
+          <tbody id="bookRows"><tr><td colspan="7" class="empty-inline">--</td></tr></tbody>
+        </table>
+      </div>
+      <div class="sub-head">Orders for the next open</div>
+      <div id="bookPending" style="padding:0 12px 8px;font-family:var(--mono);font-size:10px;color:var(--text);">--</div>
+      <div class="sub-head">Recent closed trades</div>
+      <div class="table-wrap" style="max-height:150px;overflow-y:auto;">
+        <table class="trade-table"><tbody id="bookClosedRows"><tr><td class="empty-inline">--</td></tr></tbody></table>
+      </div>
+      <div class="sj-note" style="padding:10px 12px;" id="bookNote"></div>
+    </div>
+  </div>
+
+  <div class="grid-2 gap-md mt-md">
+    <!-- SJ BRAIN -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">SJ BRAIN</span>
+        <span class="tag tag-green">ONLINE</span>
+      </div>
+      <div class="chat-container">
+        <div class="chat-messages" id="chatMessages">
+          <div class="chat-msg bot">
+            <div class="msg-label">SJ BRAIN</div>
+            I explain SJ v2's signals, the paper book and the backtest. Try
+            <code>setups</code>, <code>analyze SBIN</code>, <code>regime</code>,
+            <code>book</code>, <code>backtest</code> or <code>explain</code>.
+          </div>
+        </div>
+        <div class="chat-chips">
+          <button class="chat-chip" onclick="sendChatMsg('setups')">setups</button>
+          <button class="chat-chip" onclick="sendChatMsg('regime')">regime</button>
+          <button class="chat-chip" onclick="sendChatMsg('book')">book</button>
+          <button class="chat-chip" onclick="sendChatMsg('backtest')">backtest</button>
+          <button class="chat-chip" onclick="sendChatMsg('explain')">explain</button>
+        </div>
+        <div class="chat-input-row">
+          <input type="text" id="chatInput" placeholder="Ask SJ Brain… (e.g. analyze SBIN)" autocomplete="off"
+                 onkeydown="if(event.key==='Enter')sendChat()" aria-label="Message SJ Brain">
+          <button class="chat-send" onclick="sendChat()" aria-label="Send">
+            <svg viewBox="0 0 24 24" width="18" height="18" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:12px;">
+      <!-- BACKTEST SETTINGS -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">BACKTEST SETTINGS</span>
+          <button class="btn btn-primary btn-sm" onclick="runSJBacktest(this)">RUN</button>
+        </div>
+        <div class="card-body">
+          <div class="param-grid">
+            <label>Capital (₹)<input class="input" id="pCapital" type="number" min="1000" step="1000" value="{{ sj.capital|int }}"></label>
+            <label>Dip trigger (%)<input class="input" id="pDip" type="number" min="-30" max="-1" step="0.5" value="{{ (sj.dip_threshold * 100)|round(1) }}"></label>
+            <label>Slots<input class="input" id="pSlots" type="number" min="1" max="50" step="1" value="{{ sj.slots }}"></label>
+            <label>Max hold (days)<input class="input" id="pHold" type="number" min="1" max="60" step="1" value="{{ sj.max_hold_days }}"></label>
+            <label>Stop (ATR, 0 = off)<input class="input" id="pStop" type="number" min="0" max="10" step="0.5" value="{{ sj.stop_atr }}"></label>
+            <label>Entry
+              <select class="input" id="pEntry">
+                <option value="open" {% if sj.entry == 'open' %}selected{% endif %}>Next open</option>
+                <option value="close" {% if sj.entry == 'close' %}selected{% endif %}>Signal close</option>
+              </select>
+            </label>
+            <label title="A sell-off day is one where {{ sj.panic_breadth or 8 }} or more stocks qualify together. Most of the edge comes from those days, so each position opened on one is larger.">Position size
+              <select class="input" id="pPanic">
+                <option value="{{ sj.panic_breadth or 8 }}" {% if sj.panic_breadth %}selected{% endif %}>1/{{ sj.panic_slots }} on sell-off days</option>
+                <option value="0" {% if not sj.panic_breadth %}selected{% endif %}>Equal slots</option>
+              </select>
+            </label>
+            <label title="Over 18 years, buying only when {{ sj.panic_breadth or 8 }} or more stocks qualified together made the same return with a quarter of the trades and a smaller drawdown.">Trade on
+              <select class="input" id="pBreadth">
+                <option value="1" {% if sj.min_breadth <= 1 %}selected{% endif %}>Every dip</option>
+                <option value="{{ sj.panic_breadth or 8 }}" {% if sj.min_breadth > 1 %}selected{% endif %}>Sell-offs only</option>
+              </select>
+            </label>
+            <label title="Which dips to buy when more qualify than there are free slots. The percentage fall predicted the rebound in three separate samples; the fall in ATR units predicted nothing.">Buy first
+              <select class="input" id="pRank">
+                <option value="fall" {% if sj.rank_by == 'fall' %}selected{% endif %}>Biggest % fall</option>
+                <option value="atr" {% if sj.rank_by == 'atr' %}selected{% endif %}>Biggest fall in ATRs</option>
+              </select>
+            </label>
+            <label>From (optional)<input class="input" id="pStart" type="date"></label>
+            <label>Cost stress
+              <select class="input" id="pCost">
+                <option value="1" selected>Real costs</option>
+                <option value="2">2× costs</option>
+                <option value="0">No costs</option>
+              </select>
+            </label>
+            <label class="check"><input id="pCash" type="checkbox"> Idle cash earns {{ (sj.cash_yield * 100)|round(1) }}% (liquid fund)</label>
+          </div>
+          <div id="labRules" class="lab-rules" hidden></div>
+          <div id="btError" class="c-red" style="font-family:var(--mono);font-size:10px;margin-top:8px;"></div>
+        </div>
+      </div>
+      <!-- RULES -->
+      <div class="card" style="flex:1;">
+        <div class="card-header"><span class="card-title">THE RULES</span><span class="card-badge">DAILY BARS</span></div>
+        <div class="card-body">
+          <ol class="rules" style="padding:0;margin:0;">
+            <li><b>Dip:</b> the stock fell {{ (-sj.dip_threshold * 100)|round(1) }}% or more over {{ sj.dip_lookback }} sessions.</li>
+            <li><b>Quality:</b> it still closes above its {{ sj.trend_sma }}-day average.</li>
+            <li><b>Market:</b> NIFTY 50 closes above its {{ sj.market_sma }}-day average.</li>
+            <li><b>Entry:</b> {{ 'next session open' if sj.entry == 'open' else 'the signal close' }}; {{ 'biggest percentage falls' if sj.rank_by == 'fall' else 'deepest dips in ATR units' }} first; up to {{ sj.slots }} positions{% if sj.min_breadth > 1 %}; only on days when {{ sj.min_breadth }} or more stocks qualify together{% endif %}.</li>
+            <li><b>Size:</b> 1/{{ sj.slots }} of equity per position{% if sj.panic_breadth %}; 1/{{ sj.panic_slots }} on a sell-off day, when {{ sj.panic_breadth }} or more stocks qualify together{% endif %}.</li>
+            <li><b>Exit:</b> next open after the first close above the {{ sj.exit_sma }}-day average, after {{ sj.max_hold_days }} sessions, or a {{ sj.stop_atr }}-ATR disaster stop.</li>
+          </ol>
+          <div class="sj-note" style="margin-top:6px;">Signals use the settled daily close (after 16:00 IST). Costs: delivery STT 0.1% each side, stamp duty, exchange and SEBI fees, GST, ₹15.93 DP charge per sale, 0.05% slippage per side.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ TAB 2: ANALYTICS ══════════════ -->
+<div class="sj-panel" id="panel-analytics">
+  <div class="card mb-md">
+    <div class="card-header">
+      <span class="card-title">EQUITY VS NIFTY 50</span>
+      <span class="card-badge" id="eqBadge">--</span>
+    </div>
+    <div class="chart-wrap"><div id="eqChart" style="height:280px;"></div></div>
+    <div class="chart-wrap" style="border-top:1px solid var(--border);"><div id="ddChart" style="height:130px;"></div></div>
+    <div class="chart-legend">
+      <span><span class="chart-legend-dot" style="background:#3DA06A"></span>SJ v2 equity</span>
+      <span><span class="chart-legend-dot" style="background:#4A90D9"></span>NIFTY 50 (price index, same start capital)</span>
+      <span><span class="chart-legend-dot" style="background:#E8A317"></span>SJ v2 after tax</span>
+      <span><span class="chart-legend-dot" style="background:rgba(220,53,69,0.6)"></span>SJ drawdown</span>
+    </div>
+  </div>
+
+  <div class="card mb-md">
+    <div class="card-header">
+      <span class="card-title">AFTER TAX</span>
+      <span class="card-badge" id="taxBadge">--</span>
+    </div>
+    <div class="ev-grid" id="taxSummary"><div class="empty-inline">Run a backtest</div></div>
+    <div class="table-wrap">
+      <table class="trade-table">
+        <thead><tr><th>Financial year</th><th class="num">Trades</th><th class="num">Gains</th><th class="num">Losses</th><th class="num">Earlier losses used</th><th class="num">Taxable</th><th class="num">Rate</th><th class="num">Tax</th><th class="num">Loss carried</th></tr></thead>
+        <tbody id="taxRows"></tbody>
+      </table>
+    </div>
+    <div class="sj-note" style="padding:8px 12px;" id="taxNotes"></div>
+  </div>
+
+  <div class="grid-2 gap-md">
+    <div class="card">
+      <div class="card-header"><span class="card-title">CALENDAR-YEAR RETURNS</span></div>
+      <div class="chart-wrap" style="padding:8px;"><canvas id="yearChart" height="210"></canvas></div>
+      <div class="chart-legend">
+        <span><span class="chart-legend-dot" style="background:#3DA06A"></span>SJ v2</span>
+        <span><span class="chart-legend-dot" style="background:#4A90D9"></span>NIFTY 50</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">TRADE RETURN DISTRIBUTION</span><span class="card-badge" id="distBadge">--</span></div>
+      <div class="chart-wrap" style="padding:8px;"><canvas id="distChart" height="210"></canvas></div>
+      <div class="chart-legend"><span>Net return per trade after all charges, 1% bins (tails clipped at ±15%)</span></div>
+    </div>
+  </div>
+
+  <div class="grid-2 gap-md mt-md">
+    <div class="card">
+      <div class="card-header"><span class="card-title">EDGE BY DIP DEPTH</span></div>
+      <div class="table-wrap">
+        <table class="trade-table">
+          <thead><tr><th>5D drop</th><th class="num">Trades</th><th class="num">Win</th><th class="num">Avg net</th><th class="num">Median</th><th class="num">Total P&amp;L</th></tr></thead>
+          <tbody id="depthRows"><tr><td colspan="6" class="empty-inline">Run a backtest</td></tr></tbody>
+        </table>
+      </div>
+      <div class="sj-note" style="padding:8px 12px;">Bigger drops snap back harder, which is why the trigger sits at −8% rather than −5%: each trade has to pay roughly 0.5% in round-trip charges on a small book.</div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">EXITS &amp; COSTS</span></div>
+      <div class="stats-grid" id="exitStats"><div class="empty-inline">Run a backtest</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ TAB 3: VALIDATION ══════════════ -->
+<div class="sj-panel" id="panel-validation">
+  <div class="card mb-md">
+    <div class="card-header">
+      <span class="card-title">STRESS TESTS ON CURRENT DATA</span>
+      <span style="display:flex;gap:8px;align-items:center;">
+        <span class="card-badge" id="valAsOf">--</span>
+      </span>
+    </div>
+    <div class="table-wrap">
+      <table class="trade-table">
+        <thead><tr><th>Variant</th><th class="num">CAGR</th><th class="num">Sharpe</th><th class="num">Max DD</th><th class="num">Win</th><th class="num">Avg trade</th><th class="num">Trades</th><th class="num">t-stat</th></tr></thead>
+        <tbody id="valRows"><tr><td colspan="8" class="empty-inline">Open this tab to run the checks</td></tr></tbody>
+      </table>
+    </div>
+    <div class="sj-note" style="padding:8px 12px;">Each row reruns the whole backtest on the same {{ sj.universe_size }} stocks with one thing changed. A real edge should bend, not break: it should survive higher costs, a different entry fill and nearby thresholds. A t-stat above 2 means the average trade is unlikely to be luck.</div>
+  </div>
+
+  <div class="grid-2 gap-md">
+    <div class="card">
+      <div class="card-header"><span class="card-title">IS IT JUST MARKET DRIFT?</span></div>
+      <div id="controlBody"><div class="empty-inline">--</div></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">WHAT WAS TESTED</span><span class="card-badge" id="researchDate">--</span></div>
+      <div id="researchBody" style="max-height:352px;overflow-y:auto;"><div class="empty-inline">--</div></div>
+    </div>
+  </div>
+  <div class="card mt-md">
+    <div class="card-header"><span class="card-title">KNOWN LIMITS</span></div>
+    <div class="card-body" id="caveatBody"><div class="empty-inline">--</div></div>
+  </div>
+</div>
+
+<!-- ══════════════ TAB: LAB ══════════════ -->
+<div class="sj-panel" id="panel-lab">
+  <div class="card mb-md">
+    <div class="card-header">
+      <span class="card-title">PARAMETER MAP — WHAT HAPPENS AROUND THE CURRENT RULES</span>
+      <span class="card-badge" id="labMeta">--</span>
+    </div>
+    <div class="lab-controls">
+      <label>Across<select class="input" id="labX"></select></label>
+      <label>Down<select class="input" id="labY"></select></label>
+      <div class="seg" id="labMetric" role="group" aria-label="What the cells show">
+        <button type="button" data-v="sharpe" aria-pressed="true">Sharpe</button><button type="button" data-v="cagr_pct" aria-pressed="false">Return / yr</button><button type="button" data-v="max_drawdown_pct" aria-pressed="false">Max drawdown</button><button type="button" data-v="avg_trade_pct" aria-pressed="false">Avg trade</button><button type="button" data-v="trades" aria-pressed="false">Trades</button>
+      </div>
+      <div class="seg" id="labPart" role="group" aria-label="Which years">
+        <button type="button" data-v="all" aria-pressed="true">Whole period</button><button type="button" data-v="first" aria-pressed="false">First half</button><button type="button" data-v="second" aria-pressed="false">Second half</button>
+      </div>
+    </div>
+    <div class="lab-wrap">
+      <div>
+        <div class="lab-map" id="labMap"><div class="empty-inline">Open this tab to draw the map</div></div>
+        <div class="lab-legend" id="labLegend"></div>
+      </div>
+      <div class="lab-reading" id="labReading"></div>
+    </div>
+    <div class="sj-note" style="padding:8px 12px;">Every cell is a full backtest with the settings on the Command Center tab and two rules changed. Click one to load it there. A rule worth trusting sits on a plateau: its neighbours do nearly as well. Every configuration drawn here is recorded as one tried, which raises the bar the honesty score sets for whatever you pick.</div>
+  </div>
+</div>
+
+<!-- ══════════════ TAB: EDGE AUDIT ══════════════ -->
+<div class="sj-panel" id="panel-audit">
+  <div class="card mb-md">
+    <div class="card-header">
+      <span class="card-title">BACKTEST HONESTY SCORE</span>
+      <span class="card-badge" id="honAsOf">--</span>
+    </div>
+    <div class="hon-wrap" id="honBody"><div class="empty-inline">Open this tab to grade the backtest</div></div>
+    <div class="sj-note" style="padding:8px 12px;">How much of the backtest to believe. Each check is one a careful quant runs before trusting a result: the Sharpe ratio is deflated for every configuration ever tried (including the backtests you run here with other rules), the edge must survive higher charges, nearby parameters and random entries, and most years must agree.</div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">GHOST LEDGER — WHAT EACH RULE SAVED OR COST</span>
+      <span class="card-badge" id="ghostAsOf">--</span>
+    </div>
+    <div id="ghostHeadline" class="ghost-headline"></div>
+    <div class="table-wrap">
+      <table class="trade-table">
+        <thead><tr><th>Rule</th><th class="num">Blocked</th><th class="num">Would win</th><th class="num">Avg blocked</th><th class="num">Net for you</th><th>90% interval</th><th>Verdict</th></tr></thead>
+        <tbody id="ghostRows"><tr><td colspan="7" class="empty-inline">--</td></tr></tbody>
+      </table>
+    </div>
+    <div id="ghostDetail"></div>
+    <div class="sj-note" style="padding:8px 12px;" id="ghostNotes"></div>
+  </div>
+  <div class="card mt-md">
+    <div class="card-header">
+      <span class="card-title">RESEARCH PASSPORTS</span>
+      <span style="display:flex;gap:8px;align-items:center;">
+        <button class="btn btn-sm" id="ppCompare" disabled>Compare 2</button>
+        <button class="btn btn-sm" id="ppReload">Refresh</button>
+      </span>
+    </div>
+    <div class="table-wrap">
+      <table class="trade-table">
+        <thead><tr><th></th><th>Passport</th><th>Rules</th><th>Data</th><th>Code</th><th>Headline</th><th class="num">Runs</th><th></th></tr></thead>
+        <tbody id="ppRows"><tr><td colspan="8" class="empty-inline">--</td></tr></tbody>
+      </table>
+    </div>
+    <div id="ppResult"></div>
+    <div class="sj-note" style="padding:8px 12px;">Every backtest, ghost ledger and honesty score is fingerprinted: a hash of every price used, the rules, the charge settings and the source code. Verify reruns it on the same dates of today's data and names anything that drifted (Yahoo re-adjusts history for dividends and splits). Tick two to compare.</div>
+  </div>
+</div>
+
+<!-- ══════════════ TAB 4: RISK LAB ══════════════ -->
+<div class="sj-panel" id="panel-risk">
+  <div class="card mb-md">
+    <div class="card-header">
+      <span class="card-title">EVENT-DAY STRESS TEST</span>
+      <span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <select class="input" id="evType" style="width:auto;padding:3px 6px;font-size:10px;" aria-label="Event type">
+          <option value="rbi_policy">RBI policy</option><option value="union_budget">Union Budget</option><option value="election_result">Election result</option>
+        </select>
+        <label class="sj-note" style="display:flex;gap:4px;align-items:center;"><input type="checkbox" id="evVerified"> verified dates only</label>
+      </span>
+    </div>
+    <div id="evUpcoming" class="ghost-headline" style="display:none;"></div>
+    <div class="ev-grid" id="evSummary"><div class="empty-inline">Open the Risk Lab to replay past events</div></div>
+    <div class="table-wrap">
+      <table class="trade-table">
+        <thead><tr><th>Open position</th><th class="num">Value</th><th class="num">Past events</th><th class="num">Median</th><th class="num">Bad (1 in 10)</th><th class="num">Worst</th><th class="num">Worst ₹</th><th>Results due</th></tr></thead>
+        <tbody id="evRows"><tr><td colspan="8" class="empty-inline">--</td></tr></tbody>
+      </table>
+    </div>
+    <details class="sj-note" style="padding:8px 12px;"><summary>Event dates used</summary><div id="evDates"></div></details>
+    <div class="sj-note" style="padding:0 12px 10px;" id="evNotes"></div>
+  </div>
+  <div class="grid-3 gap-md">
+    <div class="card">
+      <div class="card-header"><span class="card-title">RISK SCORE</span></div>
+      <div class="card-body" style="text-align:center;">
+        <div class="gauge-container">
+          <canvas id="riskGauge" width="120" height="120"></canvas>
+          <div class="gauge-label">
+            <div class="gauge-value" id="riskScoreVal">--</div>
+            <div class="gauge-sub" id="riskScoreRating">--</div>
+          </div>
+        </div>
+        <div id="riskBreakdown" style="margin-top:12px;"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">VALUE AT RISK (PER TRADE)</span></div>
+      <div class="card-body" id="varBody"><div class="empty-inline">--</div></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">KELLY CRITERION</span></div>
+      <div class="card-body" id="kellyBody"><div class="empty-inline">--</div></div>
+    </div>
+  </div>
+  <div class="grid-2 gap-md mt-md">
+    <div class="card">
+      <div class="card-header"><span class="card-title">UNDERWATER CURVE</span></div>
+      <div class="chart-wrap" style="padding:8px;"><canvas id="drawdownChart" height="180"></canvas></div>
+      <div id="ddStats" class="stats-grid"></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">COST DRAG</span></div>
+      <div class="stats-grid" id="costBody"><div class="empty-inline">--</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ TAB 5: MONTE CARLO ══════════════ -->
+<div class="sj-panel" id="panel-montecarlo">
+  <div class="card mb-md">
+    <div class="card-header">
+      <span class="card-title">MONTE CARLO — RESAMPLED TRADE SEQUENCES</span>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <label for="mcSims" style="font-family:var(--mono);font-size:10px;color:var(--text-dim);">SIMS</label>
+        <select id="mcSims" class="input" style="width:90px;padding:4px 8px;font-size:10px;">
+          <option value="500">500</option>
+          <option value="1000" selected>1,000</option>
+          <option value="3000">3,000</option>
+        </select>
+        <button class="btn btn-primary btn-sm" onclick="loadMonteCarlo(true)">RUN</button>
+      </div>
+    </div>
+    <div class="chart-wrap" style="padding:8px;"><canvas id="mcChart" height="260"></canvas></div>
+    <div class="chart-legend">
+      <span><span class="chart-legend-dot" style="background:rgba(46,125,80,0.3)"></span>Sample paths</span>
+      <span><span class="chart-legend-dot" style="background:var(--green)"></span>Median path</span>
+      <span><span class="chart-legend-dot" style="background:var(--red)"></span>Worst path</span>
+      <span><span class="chart-legend-dot" style="background:var(--amber)"></span>Start capital</span>
+    </div>
+  </div>
+  <div class="mc-stat-grid mb-md">
+    <div class="mc-stat-box"><div class="mc-stat-val c-green" id="mcExpReturn">--</div><div class="mc-stat-label">Expected Return</div></div>
+    <div class="mc-stat-box"><div class="mc-stat-val c-green" id="mcProbProfit">--</div><div class="mc-stat-label">Prob. of Profit</div></div>
+    <div class="mc-stat-box" title="Runs that were ever down by half, even if they recovered"><div class="mc-stat-val c-red" id="mcRuin">--</div><div class="mc-stat-label">Risk of Ruin</div></div>
+    <div class="mc-stat-box"><div class="mc-stat-val c-cream" id="mcWorst">--</div><div class="mc-stat-label">Worst Outcome</div></div>
+    <div class="mc-stat-box"><div class="mc-stat-val c-amber" id="mcMeanDD">--</div><div class="mc-stat-label">Mean Max DD</div></div>
+    <div class="mc-stat-box"><div class="mc-stat-val c-blue" id="mcProbDouble">--</div><div class="mc-stat-label">Prob. of 2x</div></div>
+  </div>
+  <div class="grid-2 gap-md">
+    <div class="card">
+      <div class="card-header"><span class="card-title">RETURN DISTRIBUTION</span></div>
+      <div class="chart-wrap" style="padding:8px;"><canvas id="mcHistChart" height="180"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">TRADE-ORDER WALK-FORWARD</span></div>
+      <div class="card-body" id="wfBody"><div class="empty-inline">--</div></div>
+    </div>
+  </div>
+  <div class="sj-note mt-md">Resamples the backtest's rupee P&amp;L per trade with replacement. It ignores that real trades overlap in time and cluster in sell-offs, so treat it as a rough spread of outcomes, not a forecast.</div>
+</div>
+
+<!-- ══════════════ TAB 6: TRADE LOG ══════════════ -->
+<div class="sj-panel" id="panel-trades">
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">BACKTEST TRADES</span>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <select id="tradeFilter" class="input" style="width:120px;padding:4px 8px;font-size:10px;" onchange="renderTradeTable()" aria-label="Filter by outcome">
+          <option value="all">All trades</option>
+          <option value="winners">Winners</option>
+          <option value="losers">Losers</option>
+        </select>
+        <select id="tradeReason" class="input" style="width:120px;padding:4px 8px;font-size:10px;" onchange="renderTradeTable()" aria-label="Filter by exit">
+          <option value="all">All exits</option>
+          <option value="BOUNCE">Bounce</option>
+          <option value="TIME">Time</option>
+          <option value="STOP">Stop</option>
+        </select>
+        <input id="tradeSearch" class="input" style="width:120px;padding:4px 8px;font-size:10px;" placeholder="Symbol" oninput="renderTradeTable()" aria-label="Filter by symbol">
+        <span id="tradeCount" style="font-family:var(--mono);font-size:10px;color:var(--text-dim);">0 trades</span>
+      </div>
+    </div>
+    <div class="table-wrap" style="max-height:600px;overflow-y:auto;">
+      <table class="trade-table">
+        <thead>
+          <tr>
+            <th class="sortable" onclick="sortTrades('symbol')">Symbol</th>
+            <th class="sortable" onclick="sortTrades('entry_time')">Entry date</th>
+            <th class="sortable" onclick="sortTrades('exit_time')">Exit date</th>
+            <th class="num sortable" onclick="sortTrades('hold_days')">Days</th>
+            <th class="num">Entry</th>
+            <th class="num">Exit</th>
+            <th class="num">Qty</th>
+            <th class="num sortable" onclick="sortTrades('dip_pct')">5D drop</th>
+            <th class="num sortable" onclick="sortTrades('pnl')">P&amp;L</th>
+            <th class="num sortable" onclick="sortTrades('return_pct')">Return</th>
+            <th>Exit</th>
+          </tr>
+        </thead>
+        <tbody id="tradeTableBody">
+          <tr><td colspan="11" class="empty-inline">Run a backtest to see trades</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div id="tradeSummary" style="display:none;padding:10px 12px;border-top:2px solid var(--border);background:var(--bg-panel);font-family:var(--mono);font-size:10px;gap:16px;flex-wrap:wrap;"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>window.SJ_DEFAULTS = {{ {'dip': (sj.dip_threshold * 100)|round(2), 'cashYield': sj.cash_yield, 'rules': sj.rules}|tojson }};</script>
+<script>
+/* ═══════════════════════════════════════════════════════════
+   SJ ALGO v2 — PAGE LOGIC
+═══════════════════════════════════════════════════════════ */
+const S = {
+  bt: null, trades: [], setups: null, book: null, validation: null,
+  mc: null, risk: null, honesty: null, ghosts: null, sortCol: 'exit_time', sortAsc: false,
+  lab: null, labRules: {},
+};
+const LIVE_TAB = { current: 'command' };
+
+function esc(value) {
+  const node = document.createElement('span');
+  node.textContent = value == null ? '' : String(value);
+  return node.innerHTML;
+}
+function sgn(n, d=2) { return n == null || !Number.isFinite(Number(n)) ? '--' : (n >= 0 ? '+' : '') + Number(n).toFixed(d); }
+function pct(n, d=2) { return n == null ? '--' : sgn(n, d) + '%'; }
+function cls(n) { return n > 0 ? 'c-green' : n < 0 ? 'c-red' : 'c-dim'; }
+
+// ══════════ TABS ══════════
+document.querySelectorAll('.sj-tab').forEach(tab => tab.addEventListener('click', () => switchTab(tab.dataset.tab)));
+
+function switchTab(name) {
+  LIVE_TAB.current = name;
+  document.querySelectorAll('.sj-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  document.querySelectorAll('.sj-panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + name));
+  if (name === 'analytics') renderAnalytics();
+  if (name === 'validation') loadValidation();
+  if (name === 'lab') loadLab();
+  if (name === 'audit') loadAudit();
+  if (name === 'risk') loadRiskLab();
+  if (name === 'montecarlo') loadMonteCarlo();
+  if (name === 'trades') renderTradeTable();
+}
+
+// ══════════ SETUPS ══════════
+async function loadSetups() {
+  const rows = document.getElementById('setupRows');
+  rows.innerHTML = '<tr><td colspan="7" class="empty-inline"><div class="spinner"></div></td></tr>';
+  const data = await fetchJSON('/api/sj/setups');
+  if (!data || data.error) {
+    rows.innerHTML = `<tr><td colspan="7" class="empty-inline c-red">${esc(data?.error || 'Setups unavailable')}</td></tr>`;
+    return;
+  }
+  S.setups = data;
+  const m = data.market;
+  const pill = document.getElementById('regimePill');
+  pill.className = 'regime-pill ' + (m.regime_ok ? 'regime-up' : 'regime-down');
+  pill.textContent = m.regime_ok ? 'REGIME ON' : 'REGIME OFF';
+  pill.title = `NIFTY 50 ${fmt(m.close, 0)} vs 200-DMA ${fmt(m.sma, 0)}`;
+  document.getElementById('setupAsOf').textContent = data.as_of + (data.provisional ? ' · LIVE' : ' · FINAL');
+  document.getElementById('setupAsOf').title = data.provisional
+    ? 'Today\'s bar is still forming; setups are final after 16:00 IST' : 'Based on the settled daily close';
+  const gap = m.sma ? Math.abs(m.close / m.sma - 1) * 100 : 0;
+  document.getElementById('regimeBanner').innerHTML = m.regime_ok
+    ? `<div class="sj-banner on"><b>Market filter on.</b> NIFTY 50 ${fmt(m.close, 0)} is ${gap.toFixed(1)}% above its 200-day average (${fmt(m.sma, 0)}). ${m.breadth_above_trend_pct.toFixed(0)}% of the universe trades above its own.</div>`
+    : `<div class="sj-banner off"><b>Market filter off — no new entries.</b> NIFTY 50 ${fmt(m.close, 0)} is ${gap.toFixed(1)}% below its 200-day average (${fmt(m.sma, 0)}). Buying dips in a falling market is where this strategy loses money, so SJ waits. Only ${m.breadth_above_trend_pct.toFixed(0)}% of the universe trades above its own 200-day average.</div>`;
+  const so = data.sell_off;
+  if (so && so.threshold && m.regime_ok) {
+    document.getElementById('regimeBanner').innerHTML += so.active
+      ? `<div class="sj-banner on" style="margin-top:6px;"><b>Sell-off day.</b> ${so.qualifying} stocks qualify at once (${so.threshold} or more counts). Dips bought on days like this have paid best, so each new position gets ${so.position_pct.toFixed(1)}% of equity.</div>`
+      : so.needed > 1
+      ? `<div class="sj-note">SJ is set to trade sell-offs only: ${so.qualifying} of the ${so.needed} stocks it needs qualify today, so it waits.</div>`
+      : `<div class="sj-note">${so.qualifying} of the ${so.threshold} stocks needed for a sell-off day qualify. New positions get the normal ${so.position_pct.toFixed(1)}% of equity.</div>`;
+  }
+  if (data.missing && !data.provisional && data.days_old <= 5) {
+    document.getElementById('regimeBanner').innerHTML +=
+      `<div class="sj-note c-amber">Yahoo has no closing price for ${data.missing} stock${data.missing === 1 ? '' : 's'} on ${esc(data.as_of)} yet, so ${data.missing === 1 ? 'it' : 'they'} cannot appear below. Prices are fetched again every 15 minutes, and the paper book waits for them until 08:30 before the next open.</div>`;
+  }
+  if (data.days_old > 5) {
+    document.getElementById('regimeBanner').innerHTML =
+      `<div class="sj-banner off" style="margin-bottom:6px;"><b>These prices are ${data.days_old} days old.</b> Yahoo has not answered since ${esc(data.as_of)}. Do not act on today's setups until they refresh.</div>` +
+      document.getElementById('regimeBanner').innerHTML;
+  }
+  const link = s => `<span class="row-links"><a href="/chart?symbol=${encodeURIComponent(s)}&interval=1d">chart</a><a href="/research?symbol=${encodeURIComponent(s)}">research</a></span>`;
+  rows.innerHTML = data.setups.length ? data.setups.map(r => `<tr>
+      <td class="sym">${esc(r.symbol)}</td>
+      <td class="num c-red">${pct(r.dip_pct, 1)}</td>
+      <td class="num">${r.depth_atr.toFixed(1)} ATR</td>
+      <td class="num ${cls(r.vs_trend_sma_pct)}">${pct(r.vs_trend_sma_pct, 1)}</td>
+      <td class="num">${fmtPrice(r.price)}</td>
+      <td class="num c-dim">${r.stop == null ? '--' : fmtPrice(r.stop)}</td>
+      <td>${link(r.symbol)}</td></tr>`).join('')
+    : `<tr><td colspan="7" class="empty-inline">${m.regime_ok ? 'No stock meets all three rules today.' : 'No setups while the market filter is off.'}</td></tr>`;
+  document.getElementById('nearRows').innerHTML = data.near.length ? data.near.map(r => `<tr>
+      <td class="sym">${esc(r.symbol)}</td>
+      <td class="num">${pct(r.dip_pct, 1)}</td>
+      <td class="num c-dim">needs ${pct(S_defaultDip() - r.dip_pct, 1)} more</td>
+      <td class="num ${cls(r.vs_trend_sma_pct)}">${pct(r.vs_trend_sma_pct, 1)} vs 200-DMA</td>
+      <td>${link(r.symbol)}</td></tr>`).join('')
+    : '<tr><td class="empty-inline">Nothing within 2% of the trigger.</td></tr>';
+  renderNews(data);
+}
+function S_defaultDip() { return SJ_DEFAULTS.dip; }
+
+function renderNews(data) {
+  const badge = document.getElementById('sjNewsRegime');
+  const level = data?.news_panic?.level || 'UNAVAILABLE';
+  badge.className = 'sj-news-status ' + level.toLowerCase();
+  badge.textContent = 'NEWS ' + level;
+  badge.title = data?.entry_decision?.reason || 'News monitor unavailable';
+}
+async function loadSJNews() { renderNews(await fetchJSON('/api/sj/news-panic')); }
+
+// ══════════ PAPER BOOK ══════════
+async function loadBook() {
+  const b = await fetchJSON('/api/sj/book');
+  if (!b || b._httpError) return;
+  S.book = b;
+  const sm = b.summary;
+  const dot = document.getElementById('bookDot'), state = document.getElementById('bookState');
+  const started = !!b.last_close_processed;
+  if (!b.paper_enabled) { dot.className = 'status-dot off'; state.textContent = 'BOOK OFF'; }
+  else if (!b.enabled) { dot.className = 'status-dot warn'; state.textContent = 'BOOK PAUSED'; }
+  else if (!started) { dot.className = 'status-dot warn'; state.textContent = 'BOOK WAITING'; }
+  else { dot.className = 'status-dot live'; state.textContent = 'BOOK LIVE'; }
+  document.getElementById('bookAsOf').textContent = started ? 'CLOSE ' + b.last_close_processed : 'NOT STARTED';
+  document.getElementById('bkEquity').textContent = rupees(sm.equity);
+  const ret = document.getElementById('bkReturn');
+  ret.textContent = pct(sm.return_pct); ret.className = 'v ' + cls(sm.return_pct);
+  document.getElementById('bkCash').textContent = rupees(sm.cash);
+  document.getElementById('bkClosed').textContent = sm.closed_trades + ' / ' + (sm.closed_trades ? sm.win_rate_pct.toFixed(0) + '%' : '--');
+  const pos = Object.entries(b.positions || {});
+  document.getElementById('bookRows').innerHTML = pos.length ? pos.map(([sym, p]) => `<tr>
+      <td class="sym">${esc(sym)}</td><td class="num">${p.qty}</td><td class="num">${fmtPrice(p.entry_price)}</td>
+      <td class="num">${fmtPrice(p.last_price)}</td><td class="num ${cls(p.unrealized_pnl)}">${fmtMoney(p.unrealized_pnl)}</td>
+      <td class="num c-dim">${p.stop == null ? '--' : fmtPrice(p.stop)}</td><td class="num">${p.sessions_held || 0}</td></tr>`).join('')
+    : '<tr><td colspan="7" class="empty-inline">No open positions</td></tr>';
+  const order = (tone, text, title) => `<span class="tag ${tone}" style="font-size:9px;margin:0 4px 4px 0;" title="${escHtml(title)}">${escHtml(text)}</span>`;
+  document.getElementById('bookPending').innerHTML = [
+    ...b.orders.sells.map(o => order('tag-red', `SELL ${o.qty} ${o.symbol} · ${o.reason}`, `${fmtMoney(o.pnl)} so far, at the last close`)),
+    ...b.orders.buys.map(o => order('tag-green', `BUY ${o.qty} ${o.symbol} · ${rupees(o.amount)}`, `Fell ${pct(o.dip_pct, 1)}. Shares are counted again at the opening price`)),
+    ...b.orders.no_cash.map(s => order('', `${s} · no cash left`, 'It met the rules, but the orders before it take the cash')),
+  ].join('') || '<span class="c-dim">None</span>';
+  const closed = (b.trades || []).slice(-8).reverse();
+  document.getElementById('bookClosedRows').innerHTML = closed.length ? closed.map(t => `<tr>
+      <td class="sym">${esc(t.symbol)}</td><td>${esc(t.entry_time)} → ${esc(t.exit_time)}</td>
+      <td class="num ${cls(t.pnl)}">${fmtMoney(t.pnl)}</td><td class="num ${cls(t.return_pct)}">${pct(t.return_pct)}</td><td>${esc(t.reason)}</td></tr>`).join('')
+    : '<tr><td class="empty-inline">No closed trades yet</td></tr>';
+  document.getElementById('bookNote').textContent = !b.paper_enabled
+    ? 'The paper book is switched off (SJ_SWING_PAPER_ENABLED in config.py).'
+    : !b.enabled ? 'New entries are paused (SJ_ALGO is disabled on the Strategies page). Open positions still exit by the rules.'
+    : started ? `Advanced every 5 minutes by the scheduler: orders fill at the open, stops are checked intraday, decisions are made on the settled close. Started with ${rupees(b.initial_capital)}.`
+    : 'Starts on the next scheduler tick while the trading engine is running; it begins from the latest settled close with no backfilled trades.';
+  if (b.tax && b.tax.years.length) {
+    document.getElementById('bookNote').textContent +=
+      ` Estimated tax on closed trades in ${b.tax.current_fy}: ${rupees(b.tax.tax_accrued)} (${b.tax.treatment.replace('_', ' ')}).`;
+  }
+}
+
+// ══════════ LAB: PARAMETER MAP ══════════
+const LAB_FORMAT = {
+  dip_threshold: v => (v * 100).toFixed(0) + '%', panic_slots: v => '1/' + v,
+  stop_atr: v => v ? v : 'none', panic_breadth: v => v ? v + '+' : 'off', min_breadth: v => v > 1 ? v + '+' : 'any',
+};
+const LAB_PHRASE = {
+  dip_threshold: v => `dip ${(v * 100).toFixed(0)}%`, dip_lookback: v => `measured over ${v} days`, exit_sma: v => `exit above the ${v}-day average`,
+  max_hold_days: v => `hold up to ${v} days`, stop_atr: v => v ? `${v}-ATR stop` : 'no stop', slots: v => `${v} slots`,
+  min_breadth: v => v > 1 ? `only when ${v}+ stocks qualify` : 'every dip', panic_breadth: v => v ? `sell-off day at ${v}+ stocks` : 'equal sizing',
+  panic_slots: v => `1/${v} on sell-offs`, trend_sma: v => `${v}-day stock trend`, market_sma: v => `${v}-day NIFTY trend`,
+};
+const LAB_METRIC = {
+  sharpe: {name: 'Sharpe', show: v => v.toFixed(2)}, cagr_pct: {name: 'Return a year', show: v => v.toFixed(1) + '%'},
+  max_drawdown_pct: {name: 'Max drawdown', show: v => v.toFixed(1) + '%', lowIsGood: true},
+  avg_trade_pct: {name: 'Average trade', show: v => v.toFixed(2) + '%'}, trades: {name: 'Trades', show: v => String(v)},
+};
+// One hue from the card's surface to light blue; losses run to red. Same scale on both arms.
+const LAB_GAIN = ['#15181f', '#0e3d7e', '#1b64be', '#338ced', '#84b9f3'], LAB_LOSS = ['#15181f', '#4d1c22', '#99333a', '#eb6263'];
+const labView = {metric: 'sharpe', part: 'all'};
+const latest = {lab: 0, backtest: 0};     // only the newest request may draw
+
+function rampColor(stops, x) {
+  const at = Math.min(Math.max(x, 0), 1) * (stops.length - 1), i = Math.min(Math.floor(at), stops.length - 2);
+  const rgb = hex => [1, 3, 5].map(k => parseInt(hex.slice(k, k + 2), 16));
+  const a = rgb(stops[i]), b = rgb(stops[i + 1]);
+  return a.map((v, k) => Math.round(v + (b[k] - v) * (at - i)));
+}
+
+async function loadLab() {
+  const x = document.getElementById('labX'), y = document.getElementById('labY');
+  if (!x.options.length) {
+    const meta = await fetchJSON('/api/sj/lab');
+    if (!meta || meta.error) { document.getElementById('labMap').innerHTML = '<div class="empty-inline c-red">The lab is unavailable.</div>'; return; }
+    for (const select of [x, y]) for (const axis of meta.axes) select.add(new Option(axis.label, axis.key));
+    x.value = 'dip_threshold'; y.value = 'dip_lookback';
+    x.onchange = y.onchange = () => runLab();
+    for (const [id, key] of [['labMetric', 'metric'], ['labPart', 'part']]) {
+      document.getElementById(id).addEventListener('click', event => {
+        const button = event.target.closest('button'); if (!button) return;
+        labView[key] = button.dataset.v;
+        for (const b of button.parentElement.children) b.setAttribute('aria-pressed', b === button);
+        drawLab();
+      });
+    }
+  }
+  if (!S.lab) runLab();
+}
+
+async function runLab() {
+  const x = document.getElementById('labX').value, y = document.getElementById('labY').value, map = document.getElementById('labMap');
+  if (x === y) { map.innerHTML = '<div class="empty-inline">Pick two different rules.</div>'; return; }
+  map.classList.add('busy');
+  const mine = ++latest.lab, body = {...btParams(), x, y}; delete body.start;
+  const data = await fetchJSON('/api/sj/lab', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  if (mine !== latest.lab) return;
+  map.classList.remove('busy');
+  if (!data || data.error) { map.innerHTML = `<div class="empty-inline c-red">${esc(data?.error || 'The lab did not answer.')}</div>`; return; }
+  S.lab = data; S.honesty = null;     // these runs raise the honesty score's bar
+  document.getElementById('labMeta').textContent = `${data.configurations} BACKTESTS · ${data.window.start} TO ${data.window.end}`;
+  for (const [part, label] of [['first', `To ${data.window.split.slice(0, 7)}`], ['second', `Since ${data.window.split.slice(0, 7)}`]])
+    document.querySelector(`#labPart [data-v="${part}"]`).textContent = label;
+  drawLab(); readLab();
+}
+
+function drawLab() {
+  const d = S.lab; if (!d) return;
+  const metric = LAB_METRIC[labView.metric], fx = LAB_FORMAT[d.x.key] || String, fy = LAB_FORMAT[d.y.key] || String;
+  const value = c => c[labView.part][labView.metric];
+  const all = d.cells.flat().map(value).filter(v => v != null), top = Math.max(...all.map(Math.abs), 1e-9);
+  const win = d.reading.winner;
+  const cell = (c, r, k) => {
+    const v = value(c), good = metric.lowIsGood ? 1 - v / top : Math.abs(v) / top;
+    const rgb = v == null ? [21, 24, 31] : rampColor(v < 0 && !metric.lowIsGood ? LAB_LOSS : LAB_GAIN, good);
+    const bright = (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255 > 0.52;
+    const isNow = r === d.now.row && k === d.now.col, isWin = win && win[d.x.key] === d.x.values[k] && win[d.y.key] === d.y.values[r];
+    return `<td><button type="button" class="lab-cell${isNow ? ' now' : isWin ? ' winner' : ''}${c[labView.part].trades < 15 ? ' thin' : ''}" data-r="${r}" data-k="${k}"
+      style="background:rgb(${rgb});color:${bright ? '#0b0b0b' : '#ffffff'}" aria-label="${esc(LAB_PHRASE[d.x.key](d.x.values[k]))}, ${esc(LAB_PHRASE[d.y.key](d.y.values[r]))}: ${metric.name} ${v == null ? 'none' : metric.show(v)}">${v == null ? '–' : metric.show(v)}</button></td>`;
+  };
+  document.getElementById('labMap').innerHTML = `<table class="lab-grid"><thead>
+      <tr><th class="axis down" rowspan="2">${esc(d.y.label)} ↓</th><th class="axis" colspan="${d.x.values.length}">${esc(d.x.label)} →</th></tr>
+      <tr>${d.x.values.map(v => `<th>${esc(fx(v))}</th>`).join('')}</tr></thead>
+    <tbody>${d.cells.map((row, r) => `<tr><th class="y">${esc(fy(d.y.values[r]))}</th>${row.map((c, k) => cell(c, r, k)).join('')}</tr>`).join('')}</tbody></table>`;
+  const ramp = stops => `linear-gradient(90deg, ${stops.join(',')})`;
+  const losing = !metric.lowIsGood && all.some(v => v < 0);
+  document.getElementById('labLegend').innerHTML =
+    (losing ? `<span>${metric.show(-top)}<i class="ramp" style="background:${ramp([...LAB_LOSS].reverse())}"></i>0</span>` : '') +
+    `<span>${metric.lowIsGood ? metric.show(top) : '0'}<i class="ramp" style="background:${ramp(LAB_GAIN)}"></i>${metric.lowIsGood ? '0' : metric.show(top)}</span>` +
+    `<span><i class="key" style="box-shadow:0 0 0 2px var(--cream)"></i>current rule</span>` +
+    (win ? `<span><i class="key" style="box-shadow:0 0 0 2px var(--amber)"></i>best of the first half</span>` : '') +
+    `<span>faded: fewer than 15 trades</span>`;
+}
+
+function readLab() {
+  const d = S.lab, r = d.reading, fact = (t, v, s) => `<div class="lab-fact"><div class="t">${t}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
+  const keep = r.neighbours_keep_pct, luck = r.persistence, w = r.winner;
+  document.getElementById('labReading').innerHTML =
+    fact('Current rule', `${r.rank === 1 ? 'Best' : '#' + r.rank} of ${r.of}`, `Sharpe ${r.sharpe.toFixed(2)}. ${r.profitable_pct}% of the map makes money.`) +
+    (keep == null ? '' : fact('Its neighbours', `keep ${keep}%`, keep >= 70 ? 'of its Sharpe on average: a plateau, not a lucky spike.' : keep >= 45 ? 'of its Sharpe on average: a slope. Small changes matter here.' : 'of its Sharpe on average: a spike. Be suspicious of it.')) +
+    (w ? fact('If you had picked the best of the first half', `#${w.second_rank} of ${w.of} after`,
+        `Sharpe ${w.first_sharpe.toFixed(2)} became ${w.second_sharpe.toFixed(2)} in the second half, where a typical cell made ${w.typical_second_sharpe.toFixed(2)}.`) : '') +
+    (luck == null ? '' : fact('Do good cells stay good?', luck >= 0.5 ? 'Mostly' : luck >= 0.2 ? 'Weakly' : luck > -0.2 ? 'No' : 'They swapped',
+        `Rank correlation between the halves is ${luck.toFixed(2)}. ${luck >= 0.5 ? 'The broad shape repeated, though not the exact peak.' : 'Choosing the best cell of this map is mostly choosing noise.'}`));
+}
+
+function labPoint(target) {
+  const button = target.closest?.('.lab-cell'); if (!button || !S.lab) return null;
+  const r = +button.dataset.r, k = +button.dataset.k;
+  return {button, r, k, cell: S.lab.cells[r][k], rules: {[S.lab.x.key]: S.lab.x.values[k], [S.lab.y.key]: S.lab.y.values[r]}};
+}
+
+(function labEvents() {
+  const map = document.getElementById('labMap'), tip = document.createElement('div');
+  tip.className = 'lab-tip'; tip.hidden = true; document.body.append(tip);
+  const show = event => {
+    const p = labPoint(event.target); if (!p) { tip.hidden = true; return; }
+    const row = key => { const m = LAB_METRIC[key]; return `<tr><td>${m.name}</td>${['all', 'first', 'second'].map(part => `<td>${p.cell[part][key] == null ? '–' : m.show(p.cell[part][key])}</td>`).join('')}</tr>`; };
+    tip.innerHTML = `${esc(Object.entries(p.rules).map(([key, v]) => LAB_PHRASE[key](v)).join(', '))}
+      <table><tr><th></th><th>All</th><th>First</th><th>Second</th></tr>${Object.keys(LAB_METRIC).map(row).join('')}</table>`;
+    tip.hidden = false;
+    const box = p.button.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = Math.min(Math.max(8, box.left + box.width / 2 - w / 2), innerWidth - w - 8) + 'px';
+    tip.style.top = (box.top - h - 8 > 8 ? box.top - h - 8 : box.bottom + 8) + 'px';
+  };
+  map.addEventListener('pointerover', show); map.addEventListener('focusin', show);
+  map.addEventListener('pointerleave', () => { tip.hidden = true; }); map.addEventListener('focusout', () => { tip.hidden = true; });
+  map.addEventListener('click', async event => {
+    const p = labPoint(event.target); if (!p) return;
+    tip.hidden = true;
+    Object.assign(S.labRules, p.rules);
+    showLabRules();
+    if (await runSJBacktest(null)) showToast(`Backtest reloaded with ${Object.entries(p.rules).map(([key, v]) => LAB_PHRASE[key](v)).join(', ')}`);
+  });
+})();
+
+// Rules picked on the map override the form until they are cleared or edited there.
+const LAB_INPUTS = {pDip: 'dip_threshold', pSlots: 'slots', pHold: 'max_hold_days', pStop: 'stop_atr', pPanic: 'panic_breadth', pBreadth: 'min_breadth'};
+for (const [id, key] of Object.entries(LAB_INPUTS)) document.getElementById(id).addEventListener('change', () => { delete S.labRules[key]; showLabRules(); });
+
+function showLabRules() {
+  const picked = Object.entries(S.labRules).filter(([key, v]) => v !== SJ_DEFAULTS.rules[key]), box = document.getElementById('labRules');
+  box.hidden = !picked.length;
+  box.innerHTML = 'Picked in the lab: ' + picked.map(([key, v]) => esc(LAB_PHRASE[key](v))).join(' · ') + ' <button type="button" onclick="clearLabRules()">back to SJ\'s rules</button>';
+}
+
+function clearLabRules() {
+  S.labRules = {};
+  syncForm({params: SJ_DEFAULTS.rules});
+  showLabRules();
+  runSJBacktest(null);
+}
+
+// ══════════ BACKTEST ══════════
+function btParams() {
+  const v = id => document.getElementById(id).value;
+  const p = {
+    capital: Number(v('pCapital')),
+    dip_threshold: Number(v('pDip')) / 100,
+    slots: parseInt(v('pSlots'), 10),
+    max_hold_days: parseInt(v('pHold'), 10),
+    stop_atr: Number(v('pStop')),
+    entry: v('pEntry'),
+    panic_breadth: parseInt(v('pPanic'), 10),
+    min_breadth: parseInt(v('pBreadth'), 10),
+    rank_by: v('pRank'),
+    cost_multiplier: Number(v('pCost')),
+    cash_yield: document.getElementById('pCash').checked ? SJ_DEFAULTS.cashYield : 0,
+  };
+  if (v('pStart')) p.start = v('pStart');
+  return Object.assign(p, S.labRules);
+}
+
+async function runSJBacktest(btn) {
+  const label = btn ? btn.innerHTML : '';
+  if (btn) { btn.disabled = true; btn.innerHTML = '<div class="spinner" style="width:12px;height:12px;border-width:2px;display:inline-block;vertical-align:-2px;margin-right:4px;"></div> RUNNING'; }
+  document.getElementById('btError').textContent = '';
+  const mine = ++latest.backtest;
+  const data = await fetchJSON('/api/sj/backtest', {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(btParams()),
+  });
+  if (btn) { btn.disabled = false; btn.innerHTML = label; }
+  if (mine !== latest.backtest) return null;
+  if (!data || data.error) {
+    const msg = data?.error || 'Backtest failed — check the connection.';
+    document.getElementById('btError').textContent = msg;
+    document.getElementById('btStrip').textContent = 'Backtest unavailable: ' + msg;
+    return null;
+  }
+  applyBacktest(data);
+  return data;
+}
+
+function syncForm(d) {
+  const p = d.params || {};
+  const set = (id, v) => { if (v != null) document.getElementById(id).value = v; };
+  set('pCapital', d.initial_capital);
+  set('pDip', p.dip_threshold != null ? +(p.dip_threshold * 100).toFixed(2) : null);
+  set('pSlots', p.slots); set('pHold', p.max_hold_days); set('pStop', p.stop_atr); set('pEntry', p.entry);
+  if (p.panic_breadth != null) document.getElementById('pPanic').selectedIndex = p.panic_breadth ? 0 : 1;
+  if (p.min_breadth != null) document.getElementById('pBreadth').selectedIndex = p.min_breadth > 1 ? 1 : 0;
+  set('pRank', p.rank_by);
+  if (d.cost_multiplier != null) set('pCost', String(d.cost_multiplier));
+  document.getElementById('pCash').checked = Number(d.cash_yield_pct) > 0;
+}
+
+function applyBacktest(d) {
+  S.bt = d; S.trades = d.trade_history || []; S.mc = null; S.risk = null;
+  syncForm(d);
+  updateKPIs(d);
+  if (LIVE_TAB.current === 'analytics') renderAnalytics();
+  if (LIVE_TAB.current === 'risk') loadRiskLab();
+  if (LIVE_TAB.current === 'montecarlo') loadMonteCarlo();
+  if (LIVE_TAB.current === 'trades') renderTradeTable();
+}
+
+function setKpi(id, text, klass) {
+  const el = document.getElementById(id);
+  el.textContent = text;
+  if (klass) el.className = 'kpi-value ' + klass;
+}
+
+function updateKPIs(d) {
+  const b = d.benchmark || {};
+  setKpi('kCagr', pct(d.cagr_pct), cls(d.cagr_pct));
+  document.getElementById('kCagrSub').textContent = `NIFTY ${pct(b.cagr_pct)} · total ${pct(d.total_return_pct, 1)}` +
+    (d.after_tax ? ` · after tax ${pct(d.after_tax.after_tax_cagr_pct)}` : '');
+  setKpi('kSharpe', Number(d.sharpe).toFixed(2));
+  document.getElementById('kSharpeSub').textContent = `NIFTY ${b.sharpe != null ? Number(b.sharpe).toFixed(2) : '--'} · Sortino ${Number(d.sortino).toFixed(2)}`;
+  setKpi('kDD', '-' + Number(d.max_drawdown_pct).toFixed(1) + '%');
+  document.getElementById('kDDSub').textContent = `NIFTY -${b.max_drawdown_pct != null ? Number(b.max_drawdown_pct).toFixed(1) : '--'}% · Calmar ${Number(d.calmar).toFixed(2)}`;
+  setKpi('kWin', Number(d.win_rate_pct).toFixed(1) + '%');
+  document.getElementById('kWinSub').textContent = `${d.wins}W / ${d.losses}L · PF ${fmtPF(d.profit_factor, d.total_trades)}`;
+  setKpi('kAvg', pct(d.avg_trade_pct), cls(d.avg_trade_pct));
+  document.getElementById('kAvgSub').textContent = `t-stat ${Number(d.t_stat).toFixed(1)} · median ${pct(d.median_trade_pct)}`;
+  setKpi('kExpo', Number(d.exposure_pct).toFixed(0) + '%');
+  document.getElementById('kExpoSub').textContent = `${d.trades_per_year} trades/yr · ${d.avg_hold_days}d avg hold`;
+  const p = d.params || {};
+  document.getElementById('btStrip').innerHTML =
+    `Backtest ${esc(d.start)} → ${esc(d.end)} · ${rupees(d.initial_capital)} → <b class="${cls(d.total_pnl)}">${rupees(d.current_capital)}</b> · ` +
+    `dip ${pct((p.dip_threshold || 0) * 100, 1)}, ${p.slots} slots${p.panic_breadth ? `, 1/${Math.min(p.panic_slots, p.slots)} on sell-off days` : ''}, ${p.entry === 'close' ? 'signal-close' : 'next-open'} fills · ` +
+    `charges ${rupees(d.total_charges)} included · idle cash ${Number(d.cash_yield_pct).toFixed(1)}%/yr · ` +
+    `universe = today's index members, so history flatters (survivorship bias). Paper research, not advice.` +
+    passportChip(d.passport);
+}
+
+function passportChip(ref) {
+  if (!ref) return '';
+  const flags = [ref.uncommitted_changes ? 'uncommitted code' : null, ref.nondeterministic ? 'NOT DETERMINISTIC' : null].filter(Boolean);
+  return ` <span class="pp-chip${ref.nondeterministic ? ' bad' : ''}" title="Data ${esc(ref.data_sha256)} (${esc(ref.data_window.join(' → '))}) · code ${esc(ref.code_sha256)}${ref.git_commit ? ' @ ' + esc(ref.git_commit) : ''}${flags.length ? ' · ' + esc(flags.join(', ')) : ''}">` +
+    `PASSPORT ${esc(ref.id.slice(0, 8))}</span>`;
+}
+
+// ══════════ CHAT ══════════
+const chatBox = document.getElementById('chatMessages');
+function addChatMsg(text, isUser=false) {
+  const div = document.createElement('div');
+  div.className = 'chat-msg ' + (isUser ? 'user' : 'bot');
+  if (isUser) div.textContent = text;
+  else div.innerHTML = '<div class="msg-label">SJ BRAIN</div>' + text;   // server escapes user-supplied parts
+  chatBox.appendChild(div);
+  chatBox.scrollTop = chatBox.scrollHeight;
+}
+function showTyping() {
+  const div = document.createElement('div');
+  div.className = 'chat-msg bot'; div.id = 'typingIndicator';
+  div.innerHTML = '<div class="msg-label">SJ BRAIN</div><div class="typing-dots"><span></span><span></span><span></span></div>';
+  chatBox.appendChild(div); chatBox.scrollTop = chatBox.scrollHeight;
+}
+function removeTyping() { document.getElementById('typingIndicator')?.remove(); }
+async function sendChat() {
+  const input = document.getElementById('chatInput');
+  const msg = input.value.trim(); if (!msg) return;
+  input.value = ''; addChatMsg(msg, true); showTyping();
+  const data = await fetchJSON('/api/sj/chat', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({message: msg})});
+  removeTyping();
+  if (data && data.response) addChatMsg(data.response);
+  else addChatMsg(esc(data?.error || 'Connection error. Please try again.'));
+}
+function sendChatMsg(msg) { document.getElementById('chatInput').value = msg; sendChat(); }
+
+// ══════════ CANVAS HELPERS ══════════
+function getCtx(id) {
+  const c = document.getElementById(id);
+  if (!c || !c.parentElement.offsetWidth) return null;
+  const ratio = window.devicePixelRatio || 1;
+  // Remember the layout height once: setting c.height below rewrites the attribute.
+  const cssW = c.parentElement.clientWidth - 16, cssH = Number(c.dataset.h || (c.dataset.h = c.getAttribute('height')));
+  c.style.width = cssW + 'px'; c.style.height = cssH + 'px';
+  c.width = Math.round(cssW * ratio); c.height = Math.round(cssH * ratio);
+  const ctx = c.getContext('2d');
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.W = cssW; ctx.H = cssH;
+  return ctx;
+}
+function drawLine(ctx, pts, color, width=1.5, dash=[]) {
+  if (pts.length < 2) return;
+  ctx.beginPath(); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash);
+  pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+  ctx.stroke(); ctx.setLineDash([]);
+}
+function drawArea(ctx, pts, color) {
+  if (pts.length < 2) return;
+  ctx.beginPath(); ctx.fillStyle = color;
+  pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+  ctx.closePath(); ctx.fill();
+}
+function drawText(ctx, text, x, y, color='#8a8a97', size=9, align='left') {
+  ctx.fillStyle = color; ctx.font = size + 'px JetBrains Mono, monospace'; ctx.textAlign = align;
+  ctx.fillText(text, x, y);
+}
+function mapRange(v, a, b, c, d) { return c + (v - a) / ((b - a) || 1) * (d - c); }
+
+// ══════════ ANALYTICS ══════════
+let eqChart = null, ddChart = null, eqSeries = null, benchSeries = null, taxSeries = null, ddSeries = null;
+
+function ensureCharts() {
+  if (eqChart) return;
+  eqChart = newChart(document.getElementById('eqChart'), {crosshair: {mode: 0}});
+  eqSeries = eqChart.addLineSeries({color: '#3DA06A', lineWidth: 2, priceFormat: RUPEE_AXIS});
+  benchSeries = eqChart.addLineSeries({color: '#4A90D9', lineWidth: 1, priceFormat: RUPEE_AXIS});
+  taxSeries = eqChart.addLineSeries({color: '#E8A317', lineWidth: 1, lineStyle: 2, priceFormat: RUPEE_AXIS});
+  ddChart = newChart(document.getElementById('ddChart'), {crosshair: {mode: 0}, timeScale: {visible: false}});
+  // Baseline at 0% so only the drawdown itself is shaded (an area series fills down to the pane bottom).
+  ddSeries = ddChart.addBaselineSeries({baseValue: {type: 'price', price: 0}, lineWidth: 1,
+                                        bottomLineColor: '#DC3545', bottomFillColor1: 'rgba(220,53,69,0.12)', bottomFillColor2: 'rgba(220,53,69,0.5)',
+                                        topLineColor: '#DC3545', topFillColor1: 'rgba(0,0,0,0)', topFillColor2: 'rgba(0,0,0,0)',
+                                        priceFormat: {type: 'custom', formatter: v => v.toFixed(1) + '%'}});
+  let syncing = false;
+  const sync = (from, to) => from.timeScale().subscribeVisibleLogicalRangeChange(r => {
+    if (syncing || !r) return; syncing = true; to.timeScale().setVisibleLogicalRange(r); syncing = false;
+  });
+  sync(eqChart, ddChart); sync(ddChart, eqChart);
+}
+
+function renderAnalytics() {
+  const d = S.bt;
+  if (!d) return;
+  ensureCharts();
+  const dates = d.equity_dates || [];
+  eqSeries.setData(dates.map((t, i) => ({time: t, value: d.equity_curve[i]})));
+  benchSeries.setData((d.benchmark_curve || []).map((v, i) => ({time: dates[i], value: v})));
+  taxSeries.setData(d.after_tax ? d.after_tax.after_tax_curve.map((v, i) => ({time: dates[i], value: v})) : []);
+  let peak = -Infinity;
+  ddSeries.setData(d.equity_curve.map((v, i) => { peak = Math.max(peak, v); return {time: dates[i], value: (v / peak - 1) * 100}; }));
+  eqChart.timeScale().fitContent(); ddChart.timeScale().fitContent();
+  const bench = d.benchmark_curve || [];
+  document.getElementById('eqBadge').textContent = `SJ ${rupees(d.current_capital)} · NIFTY ${rupees(bench[bench.length - 1])}`;
+  renderAfterTax(d.after_tax);
+  drawYearChart(d);
+  drawDistribution();
+  renderDepthTable();
+  renderExitStats(d);
+}
+
+function renderAfterTax(t) {
+  if (!t) { document.getElementById('taxSummary').innerHTML = '<div class="empty-inline">After-tax returns unavailable</div>'; return; }
+  const mode = t.treatment === 'business' ? `business income at ${t.business_rate_pct}%` : 'capital gains (s.111A / 112A)';
+  document.getElementById('taxBadge').textContent = mode.toUpperCase();
+  const cell = (label, value, sub, c='') => `<div class="ev-cell"><div class="t">${label}</div><div class="v ${c}">${value}</div><div class="s">${sub}</div></div>`;
+  document.getElementById('taxSummary').innerHTML =
+    cell('CAGR after tax', pct(t.after_tax_cagr_pct), `before tax ${pct(t.pre_tax_cagr_pct)}`, cls(t.after_tax_cagr_pct)) +
+    cell('Tax drag', `−${Number(t.tax_drag_pct_per_year).toFixed(2)} pts/yr`, 'lost to tax each year, compounded') +
+    cell('Final capital', rupees(t.after_tax_final), `before tax ${rupees(t.pre_tax_final)}`) +
+    cell('Tax paid', rupees(t.total_tax), `${t.effective_rate_on_taxable_pct}% of taxable gains, incl. ${t.cess_pct}% cess`);
+  document.getElementById('taxRows').innerHTML = t.years.map(y => `<tr>
+      <td>${esc(y.fy)}${y.accrued ? ' <span class="c-amber">(open)</span>' : ''}</td><td class="num">${y.trades}</td>
+      <td class="num c-green">${rupees(y.short_term_gains + y.long_term_gains)}</td><td class="num c-red">${rupees(y.short_term_losses + y.long_term_losses)}</td>
+      <td class="num">${y.losses_set_off_from_earlier ? rupees(y.losses_set_off_from_earlier) : '--'}</td><td class="num">${rupees(y.taxable)}</td>
+      <td class="num">${y.stcg_rate_pct != null ? y.stcg_rate_pct + '%' : '--'}</td><td class="num c-red">${rupees(y.tax)}</td>
+      <td class="num">${y.losses_carried_forward ? rupees(y.losses_carried_forward) : '--'}</td></tr>`).join('');
+  document.getElementById('taxNotes').textContent = 'Short-term gains taxed at 15%, or 20% on sales from 23 Jul 2024, plus cess; STT is added back because it is not deductible. ' +
+    'Set TAX_TREATMENT=business and TAX_BUSINESS_RATE if your trading is taxed as business income. ' + t.notes.join(' ');
+}
+
+function drawYearChart(d) {
+  const ctx = getCtx('yearChart'); if (!ctx) return;
+  const W = ctx.W, H = ctx.H;
+  const sj = d.yearly_returns_pct || {}, nf = (d.benchmark || {}).yearly_returns_pct || {};
+  const years = Object.keys(sj).sort();
+  if (!years.length) return;
+  const vals = years.flatMap(y => [sj[y], nf[y] ?? 0]);
+  const lo = Math.min(0, ...vals) * 1.15, hi = Math.max(0, ...vals) * 1.15 || 1;
+  const pad = {t: 14, r: 8, b: 22, l: 36};
+  const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+  const y0 = pad.t + mapRange(0, lo, hi, ph, 0);
+  for (let i = 0; i <= 4; i++) {
+    const v = lo + (hi - lo) * i / 4, y = pad.t + mapRange(v, lo, hi, ph, 0);
+    drawLine(ctx, [[pad.l, y], [W - pad.r, y]], '#14141a', 0.5);
+    drawText(ctx, v.toFixed(0) + '%', pad.l - 4, y + 3, '#8a8a97', 8, 'right');
+  }
+  const slot = pw / years.length, bw = Math.max(3, Math.min(16, slot / 2 - 3));
+  years.forEach((y, i) => {
+    const x = pad.l + i * slot + slot / 2;
+    [[sj[y], '#3DA06A', -bw - 1], [nf[y], '#4A90D9', 1]].forEach(([v, color, off]) => {
+      if (v == null) return;
+      const yv = pad.t + mapRange(v, lo, hi, ph, 0);
+      ctx.fillStyle = v >= 0 ? color : (color === '#3DA06A' ? '#DC3545' : 'rgba(74,144,217,0.45)');
+      ctx.fillRect(x + off, Math.min(yv, y0), bw, Math.max(1, Math.abs(y0 - yv)));
+    });
+    drawText(ctx, "'" + String(y).slice(2), x, H - 6, '#8a8a97', 8, 'center');
+  });
+  drawLine(ctx, [[pad.l, y0], [W - pad.r, y0]], 'rgba(255,255,255,0.25)', 1);
+}
+
+function drawDistribution() {
+  const ctx = getCtx('distChart'); if (!ctx) return;
+  const W = ctx.W, H = ctx.H;
+  const rets = S.trades.map(t => t.return_pct);
+  if (!rets.length) return;
+  const lo = -15, hi = 15, bins = new Array(hi - lo).fill(0);
+  rets.forEach(r => { bins[Math.min(bins.length - 1, Math.max(0, Math.floor(Math.max(lo, Math.min(hi - 0.001, r)) - lo)))]++; });
+  const maxB = Math.max(...bins, 1);
+  const pad = {t: 10, r: 8, b: 22, l: 8};
+  const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b, bw = pw / bins.length;
+  bins.forEach((c, i) => {
+    const h = c / maxB * ph;
+    ctx.fillStyle = lo + i >= 0 ? 'rgba(61,160,106,0.75)' : 'rgba(220,53,69,0.7)';
+    ctx.fillRect(pad.l + i * bw + 1, pad.t + ph - h, bw - 2, h);
+  });
+  const zeroX = pad.l + (0 - lo) * bw;
+  drawLine(ctx, [[zeroX, pad.t], [zeroX, pad.t + ph]], 'rgba(255,255,255,0.25)', 1, [3, 3]);
+  const mean = rets.reduce((s, r) => s + r, 0) / rets.length;
+  const meanX = pad.l + (Math.max(lo, Math.min(hi, mean)) - lo) * bw;
+  drawLine(ctx, [[meanX, pad.t], [meanX, pad.t + ph]], '#E8A317', 1.5);
+  drawText(ctx, 'mean ' + sgn(mean) + '%', meanX + 4, pad.t + 10, '#E8A317', 8);
+  [-15, -10, -5, 0, 5, 10, 15].forEach(v => drawText(ctx, v + '%', pad.l + (v - lo) * bw, H - 6, '#8a8a97', 8, 'center'));
+  const wins = rets.filter(r => r > 0).length;
+  document.getElementById('distBadge').textContent = `${rets.length} trades · ${(wins / rets.length * 100).toFixed(0)}% positive`;
+}
+
+function bucketStats(trades) {
+  const n = trades.length;
+  if (!n) return null;
+  const r = trades.map(t => t.return_pct).sort((a, b) => a - b);
+  return {
+    n, win: trades.filter(t => t.pnl > 0).length / n * 100,
+    avg: r.reduce((s, v) => s + v, 0) / n,
+    med: n % 2 ? r[(n - 1) / 2] : (r[n / 2 - 1] + r[n / 2]) / 2,
+    pnl: trades.reduce((s, t) => s + t.pnl, 0),
+  };
+}
+
+function renderDepthTable() {
+  const edges = [[0, -8, '0% to −8%'], [-8, -10, '−8% to −10%'], [-10, -12, '−10% to −12%'], [-12, -15, '−12% to −15%'], [-15, -20, '−15% to −20%'], [-20, -1000, 'beyond −20%']];
+  const rows = edges.map(([hi, lo, label]) => [label, bucketStats(S.trades.filter(t => t.dip_pct <= hi && t.dip_pct > lo))]).filter(([, s]) => s);
+  document.getElementById('depthRows').innerHTML = rows.map(([label, s]) => `<tr>
+      <td>${label}</td><td class="num">${s.n}</td><td class="num">${s.win.toFixed(0)}%</td>
+      <td class="num ${cls(s.avg)}">${pct(s.avg)}</td><td class="num ${cls(s.med)}">${pct(s.med)}</td>
+      <td class="num ${cls(s.pnl)}">${fmtMoney(s.pnl)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty-inline">No trades</td></tr>';
+}
+
+function renderExitStats(d) {
+  const byReason = ['BOUNCE', 'TIME', 'STOP'].map(r => [r, bucketStats(S.trades.filter(t => t.reason === r))]);
+  const notional = S.trades.reduce((s, t) => s + t.entry * t.quantity, 0);
+  const net = S.trades.reduce((s, t) => s + t.pnl, 0);
+  const gross = net + d.total_charges;
+  const row = (l, v, c='') => `<div class="stat-row"><span class="stat-label">${l}</span><span class="stat-value ${c}">${v}</span></div>`;
+  document.getElementById('exitStats').innerHTML =
+    byReason.map(([r, s]) => s ? row(`${r === 'BOUNCE' ? 'Bounce above 5-DMA' : r === 'TIME' ? 'Time exit' : 'Disaster stop'} (${s.n})`,
+      `${pct(s.avg)} avg · ${s.win.toFixed(0)}% win`, cls(s.avg)) : row(r, 'none')).join('') +
+    row('Gross trading P&L', fmtMoney(gross), cls(gross)) +
+    row('Charges paid', '−' + rupees(d.total_charges), 'c-red') +
+    row('Charges per round trip', notional ? (d.total_charges / notional * 100).toFixed(2) + '% of position' : '--') +
+    row('Costs as share of gross', gross > 0 ? (d.total_charges / gross * 100).toFixed(0) + '%' : '--', 'c-amber') +
+    row('Best / worst trade', `${fmtMoney(d.best_trade)} / ${fmtMoney(d.worst_trade)}`) +
+    row('Avg win / avg loss', `${fmtMoney(d.avg_win)} / ${fmtMoney(d.avg_loss)}`);
+}
+
+// ══════════ VALIDATION ══════════
+async function loadValidation() {
+  if (S.validation) return;
+  document.getElementById('valRows').innerHTML = '<tr><td colspan="8" class="empty-inline"><div class="spinner"></div> Running 11 backtests and a random-entry control…</td></tr>';
+  const v = await fetchJSON('/api/sj/validation');
+  if (!v || v.error) {
+    document.getElementById('valRows').innerHTML = `<tr><td colspan="8" class="empty-inline c-red">${esc(v?.error || 'Validation unavailable')}</td></tr>`;
+    if (v?.research) renderResearch(v.research);
+    return;
+  }
+  S.validation = v;
+  document.getElementById('valAsOf').textContent = 'DATA TO ' + v.as_of;
+  document.getElementById('valRows').innerHTML = v.variants.map((r, i) => `<tr class="${i === 0 ? 'hl' : ''}">
+      <td>${esc(r.label)}</td><td class="num ${cls(r.cagr_pct)}">${pct(r.cagr_pct)}</td><td class="num">${Number(r.sharpe).toFixed(2)}</td>
+      <td class="num c-amber">-${Number(r.max_drawdown_pct).toFixed(1)}%</td><td class="num">${Number(r.win_rate_pct).toFixed(1)}%</td>
+      <td class="num ${cls(r.avg_trade_pct)}">${pct(r.avg_trade_pct)}</td><td class="num">${r.total_trades}</td>
+      <td class="num ${r.t_stat >= 2 ? 'c-green' : r.t_stat <= -2 ? 'c-red' : 'c-amber'}">${Number(r.t_stat).toFixed(1)}</td></tr>`).join('');
+  const base = v.variants[0], ctrl = v.random_entry_control;
+  renderControl(v, base, ctrl);
+  renderResearch(v.research);
+}
+
+// SJ's entries against random ones: here, and where the rules were never tuned.
+function renderControl(v, base, ctrl) {
+  const rep = v.research.replication;
+  const samples = [
+    {who: `NSE, ${v.start.slice(0, 4)}–${v.as_of.slice(0, 4)}`, note: 'the rules were chosen here', trades: base.total_trades, sj: base.avg_trade_pct, random: ctrl.avg_trade_pct},
+    ...(rep ? [['NSE', rep.unseen_years], ...rep.us_large_caps.map(u => ['US', u])] : []).map(([market, u]) => (
+      {who: `${market}, ${u.years.replace('-', '–')}`, note: 'never used to choose them', trades: u.trades, sj: u.avg_trade_pct, random: u.random_entry_pct})),
+  ];
+  const lost = samples.filter(s => s.random < 0).length, better = samples.every(s => s.sj > s.random);
+  const low = Math.min(0, ...samples.flatMap(s => [s.sj, s.random])), high = Math.max(0, ...samples.flatMap(s => [s.sj, s.random]));
+  const room = 0.16, at = v => (room + (v - low) / (high - low || 1) * (1 - 2 * room)) * 100, zero = at(0);
+  const bar = (kind, v, top) => {
+    const left = Math.min(zero, at(v)), width = Math.abs(at(v) - zero), side = v >= 0 ? `left:calc(${at(v)}% + 6px)` : `right:calc(${100 - at(v)}% + 6px)`;
+    return `<div class="bar ${kind}${v < 0 ? ' neg' : ''}" style="left:${left}%;width:${width}%"></div><span class="num" style="${side};top:${top}px">${pct(v, 2)}</span>`;
+  };
+  document.getElementById('controlBody').innerHTML = `<div class="travel-head">AVERAGE TRADE AFTER COSTS</div>
+    <div class="travel-legend"><span><i style="background:var(--green-light)"></i>SJ's dip entries</span><span><i style="background:var(--text-dim)"></i>Random entry days</span></div>
+    <div class="travel">${samples.map(s => `<div class="who">${esc(s.who)}<span>${s.trades} trades · ${esc(s.note)}</span></div>
+      <div class="bars" role="img" aria-label="${esc(s.who)}: SJ ${pct(s.sj, 2)} a trade, random entries ${pct(s.random, 2)}"><div class="base" style="left:${zero}%"></div>${bar('sj', s.sj, 0)}${bar('rnd', s.random, 15)}</div>`).join('')}</div>
+    <div class="sj-note" style="padding:0 12px 12px;">Random entries keep every filter and exit but skip the dip: they only need the stock above its 200-day average in a healthy market. They lost money in ${lost === samples.length ? 'every sample' : `${lost} of ${samples.length} samples`}${better ? ', so the profit comes from buying the dip, not from being long a rising market' : ''}.</div>`;
+}
+
+// ══════════ EDGE AUDIT ══════════
+async function loadAudit() {
+  if (!S.honesty) loadHonesty();
+  if (!S.ghosts) loadGhosts();
+  loadPassports();
+}
+
+const PP_KIND = {sj_backtest: 'Backtest', sj_ghost_ledger: 'Ghost ledger', sj_honesty: 'Honesty score'};
+
+function ppHeadline(p) {
+  const s = p.summary || {};
+  if (p.kind === 'sj_backtest') return `CAGR ${pct(s.cagr_pct)} · Sharpe ${Number(s.sharpe).toFixed(2)} · ${s.total_trades} trades`;
+  if (p.kind === 'sj_honesty') return `Grade ${esc(s.grade)} (${s.score}/100)`;
+  return Object.entries(s).map(([g, v]) => `${g.replace('_', ' ')} ${v.net_effect >= 0 ? '+' : '−'}${rupees(Math.abs(v.net_effect))}`).join(' · ');
+}
+
+function ppRules(c) {
+  const p = c.params || {};
+  const bits = [`dip ${pct((p.dip_threshold || 0) * 100, 0)}`, `${p.slots} slots`, rupees(c.capital)];
+  if (p.panic_breadth === 0) bits.push('equal sizing');
+  if (p.min_breadth > 1) bits.push('sell-offs only');
+  if (p.rank_by === 'atr') bits.push('ATR rank');
+  if (c.start) bits.push('from ' + c.start);
+  if (c.cost_multiplier && c.cost_multiplier !== 1) bits.push(`${c.cost_multiplier}x costs`);
+  return bits.join(' · ');
+}
+
+async function loadPassports() {
+  const rows = document.getElementById('ppRows');
+  const data = await fetchJSON('/api/passports?limit=25');
+  if (!data || data.error) { rows.innerHTML = `<tr><td colspan="8" class="empty-inline c-red">${esc(data?.error || 'Passports unavailable')}</td></tr>`; return; }
+  rows.innerHTML = data.passports.length ? data.passports.map(p => `<tr>
+      <td><input type="checkbox" class="pp-pick" value="${esc(p.id)}" aria-label="Select ${esc(p.id)} to compare"></td>
+      <td><span class="${p.nondeterministic ? 'c-red' : ''}" style="font-family:var(--mono)">${esc(p.id.slice(0, 8))}</span>
+        <div class="ghost-gate-desc">${PP_KIND[p.kind] || esc(p.kind)}</div></td><td>${ppRules(p.config)}</td>
+      <td style="font-family:var(--mono);font-size:10px;">${esc(p.data_sha256)}<div class="ghost-gate-desc">${esc(p.data_window.join(' → '))}</div></td>
+      <td style="font-family:var(--mono);font-size:10px;">${esc(p.code_sha256)}<div class="ghost-gate-desc">${p.git_commit ? esc(p.git_commit.slice(0, 7)) : 'no git'}${p.uncommitted_changes ? ' + edits' : ''}</div></td>
+      <td>${ppHeadline(p)}</td><td class="num">${p.runs}</td>
+      <td><button class="btn btn-sm pp-verify" data-id="${esc(p.id)}">Verify</button></td></tr>`).join('')
+    : '<tr><td colspan="8" class="empty-inline">Run a backtest to issue the first passport.</td></tr>';
+  rows.querySelectorAll('.pp-verify').forEach(b => b.addEventListener('click', () => verifyPassport(b.dataset.id, b)));
+  rows.querySelectorAll('.pp-pick').forEach(c => c.addEventListener('change', () => {
+    document.getElementById('ppCompare').disabled = rows.querySelectorAll('.pp-pick:checked').length !== 2;
+  }));
+  document.getElementById('ppCompare').disabled = true;
+}
+
+function ppChangeList(items) {
+  return items.length ? '<ul>' + items.map(c => `<li><b>${esc(c.field)}</b>: ${esc(JSON.stringify(c.before))} → ${esc(JSON.stringify(c.after))}</li>`).join('') + '</ul>' : ' none';
+}
+
+async function verifyPassport(id, btn) {
+  const out = document.getElementById('ppResult');
+  btn.disabled = true; btn.textContent = 'Running…';
+  const v = await fetchJSON(`/api/passports/${id}/verify`, {method: 'POST'});
+  btn.disabled = false; btn.textContent = 'Verify';
+  if (!v || v.error) { out.innerHTML = `<div class="pp-out UNVERIFIABLE">${esc(v?.error || 'Verification failed')}</div>`; return; }
+  out.innerHTML = `<div class="pp-out ${esc(v.status)}"><b>${esc(id.slice(0, 8))}: ${esc(v.status)}</b> · ${esc(v.explanation)}` +
+    (v.result_changes?.length ? '<div style="margin-top:6px;">Result changes:' + ppChangeList(v.result_changes) + '</div>' : '') + '</div>';
+}
+
+document.getElementById('ppReload').addEventListener('click', loadPassports);
+document.getElementById('ppCompare').addEventListener('click', async () => {
+  const [a, b] = [...document.querySelectorAll('.pp-pick:checked')].map(c => c.value);
+  const d = await fetchJSON(`/api/passports/diff?a=${a}&b=${b}`);
+  const out = document.getElementById('ppResult');
+  if (!d || d.error) { out.innerHTML = `<div class="pp-out UNVERIFIABLE">${esc(d?.error || 'Compare failed')}</div>`; return; }
+  out.innerHTML = `<div class="pp-out"><b>${esc(a.slice(0, 8))} → ${esc(b.slice(0, 8))}</b>
+    <div>Data: ${d.data.same ? 'identical' : `different (${esc(d.data.a_window.join('→'))} vs ${esc(d.data.b_window.join('→'))})`}
+      · Code: ${d.code.same ? 'identical' : 'changed in ' + esc(d.code.files_changed.join(', '))}</div>
+    <div>Rules:${ppChangeList(d.config)}</div><div>Charges:${ppChangeList(d.costs)}</div>
+    <div>Results:${ppChangeList(d.results)}</div></div>`;
+});
+
+async function loadHonesty() {
+  S.honesty = 'loading';
+  const body = document.getElementById('honBody');
+  body.innerHTML = '<div class="empty-inline"><div class="spinner"></div> Re-running the backtest under stress, at higher charges and on nearby rules…</div>';
+  const h = await fetchJSON('/api/sj/honesty');
+  if (!h || h.error) {
+    S.honesty = null;
+    body.innerHTML = `<div class="empty-inline c-red">${esc(h?.error || 'Honesty score unavailable')}</div>`;
+    return;
+  }
+  S.honesty = h;
+  document.getElementById('honAsOf').innerHTML = 'DATA TO ' + esc(h.as_of) + passportChip(h.passport);
+  const statusText = {pass: 'PASS', warn: 'WATCH', fail: 'FAIL', not_tested: 'NOT TESTED'};
+  body.innerHTML = `<div class="hon-grade">
+      <div class="hon-letter g-${esc(h.grade)}">${esc(h.grade)}</div>
+      <div class="hon-score">${h.score} / 100</div>
+      ${(h.capped_by || []).map(c => `<div class="hon-cap">Capped: ${esc(c)}</div>`).join('')}
+    </div>
+    <div class="hon-checks">${h.checks.map(c => `<div class="hon-check">
+        <div class="t"><span>${esc(c.label)}</span><span class="chip ${esc(c.status)}">${statusText[c.status] || esc(c.status)}</span></div>
+        <div class="e">${esc(c.evidence)}</div>
+        <div class="x">${esc(c.explanation)}</div>
+      </div>`).join('')}</div>`;
+}
+
+const VERDICT_TEXT = {
+  EARNS_ITS_KEEP: 'Earns its keep', COSTS_YOU_MONEY: 'Costs you money',
+  NO_CLEAR_EFFECT: 'No clear effect', NOT_ENOUGH_EVIDENCE: 'Not enough data',
+};
+
+function ciBar(g, span) {
+  if (g.ci_low_pct == null) return '<span class="c-dim">--</span>';
+  // Capacity gates are judged on blocked minus taken; show that difference.
+  const shift = g.kind === 'capacity' ? (g.taken_avg_return_pct || 0) : 0;
+  const lo = g.ci_low_pct + shift, hi = g.ci_high_pct + shift, ref = shift;
+  const x = v => Math.max(0, Math.min(100, 50 + v / span * 50));
+  const color = g.verdict === 'COSTS_YOU_MONEY' ? 'var(--red)' : g.verdict === 'EARNS_ITS_KEEP' ? 'var(--green-light)' : 'var(--amber)';
+  return `<div class="ci-track" title="${pct(lo)} to ${pct(hi)} per trade${g.kind === 'capacity' ? ' (line: taken trades)' : ''}">
+      <div class="zero" style="left:${x(ref)}%"></div>
+      <div class="band" style="left:${x(lo)}%;width:${Math.max(2, x(hi) - x(lo))}%;background:${color};"></div>
+      <div class="mean" style="left:${x(g.avg_return_pct)}%"></div></div>`;
+}
+
+async function loadGhosts() {
+  S.ghosts = 'loading';
+  const rows = document.getElementById('ghostRows');
+  rows.innerHTML = '<tr><td colspan="7" class="empty-inline"><div class="spinner"></div> Following every blocked setup to its exit…</td></tr>';
+  const g = await fetchJSON('/api/sj/ghost-ledger');
+  if (!g || g.error) {
+    S.ghosts = null;
+    rows.innerHTML = `<tr><td colspan="7" class="empty-inline c-red">${esc(g?.error || 'Ghost ledger unavailable')}</td></tr>`;
+    return;
+  }
+  S.ghosts = g;
+  document.getElementById('ghostAsOf').innerHTML = `${esc(g.start)} → ${esc(g.end)}` + passportChip(g.passport);
+  const head = document.getElementById('ghostHeadline');
+  head.textContent = g.headline;
+  head.className = 'ghost-headline ' + (g.gates.some(x => x.verdict === 'COSTS_YOU_MONEY') ? 'bad'
+    : g.gates.some(x => x.verdict === 'EARNS_ITS_KEEP') ? 'good' : '');
+  const span = Math.max(1, ...g.gates.flatMap(x => [Math.abs(x.ci_low_pct ?? 0), Math.abs(x.ci_high_pct ?? 0), Math.abs(x.avg_return_pct)]).map(v => v * 1.15 + 0.5));
+  rows.innerHTML = g.gates.length ? g.gates.map((x, i) => `<tr class="ghost-row" data-i="${i}">
+      <td>${esc(x.label)}<div class="ghost-gate-desc">${esc(x.description)}</div></td>
+      <td class="num">${x.blocked}</td>
+      <td class="num">${x.win_rate_pct.toFixed(1)}%</td>
+      <td class="num ${cls(x.avg_return_pct)}">${pct(x.avg_return_pct)}<div class="ghost-gate-desc">taken ${pct(x.taken_avg_return_pct)}</div></td>
+      <td class="num ${cls(x.net_effect)}"><b>${x.net_effect >= 0 ? '+' : '−'}${rupees(Math.abs(x.net_effect))}</b>
+        <div class="ghost-gate-desc">avoided <span class="c-green">${rupees(x.losses_avoided)}</span><br>missed <span class="c-red">${rupees(x.gains_missed)}</span></div></td>
+      <td>${ciBar(x, span)}</td>
+      <td><span class="chip ${esc(x.verdict)}" title="${esc(x.explanation)}">${VERDICT_TEXT[x.verdict] || esc(x.verdict)}</span></td>
+    </tr>`).join('') : '<tr><td colspan="7" class="empty-inline">No rule blocked a setup in this sample.</td></tr>';
+  rows.querySelectorAll('.ghost-row').forEach(r => r.addEventListener('click', () => renderGhostDetail(Number(r.dataset.i))));
+  document.getElementById('ghostNotes').innerHTML =
+    `"Net for you" is what the rule kept you out of at ${rupees(g.notional_per_trade)} a trade: positive means it saved money. ` +
+    `The interval bar shows where the blocked trades' true average likely sits; the white tick is the observed average and the grey line is zero ` +
+    `(for the slot limit, the trades taken). Click a row for the blocked trades.<br>` + g.assumptions.map(esc).join(' · ');
+}
+
+function renderGhostDetail(i) {
+  const x = S.ghosts.gates[i];
+  const box = document.getElementById('ghostDetail');
+  if (box.dataset.open === String(i)) { box.innerHTML = ''; box.dataset.open = ''; return; }
+  box.dataset.open = String(i);
+  box.innerHTML = `<div class="sub-head">${esc(x.label)} — ${esc(x.explanation)} Latest ${x.recent.length} of ${x.blocked} blocked setups</div>
+    <div class="table-wrap" style="max-height:320px;overflow-y:auto;"><table class="trade-table">
+      <thead><tr><th>Signal</th><th>Symbol</th><th>Entry</th><th>Exit</th><th class="num">Days</th><th>Exit rule</th><th class="num">Return</th><th class="num">P&amp;L</th></tr></thead>
+      <tbody>${x.recent.map(t => `<tr><td>${esc(t.signal_date)}</td><td>${esc(t.symbol)}</td>
+        <td>${esc(t.entry_time)} @ ${fmt(t.entry, 2)}</td><td>${esc(t.exit_time)} @ ${fmt(t.exit, 2)}</td>
+        <td class="num">${t.hold_days}</td><td>${esc(t.reason)}</td>
+        <td class="num ${cls(t.return_pct)}">${pct(t.return_pct)}</td><td class="num ${cls(t.pnl)}">${fmtMoney(t.pnl)}</td></tr>`).join('')}</tbody>
+    </table></div>`;
+}
+
+function renderResearch(r) {
+  const item = (title, ok, desc, nums) => `<div class="research-item"><div class="t">${title}<span class="verdict ${ok === null ? 'option' : ok ? 'pass' : 'fail'}">${ok === null ? 'OPTION' : ok ? 'KEPT' : 'REJECTED'}</span></div>
+      <div class="d">${esc(desc)}</div>${nums ? `<div class="n">${nums}</div>` : ''}</div>`;
+  const v1 = r.v1_intraday, fam = r.intraday_families, pl = r.swing_plateau, wf = r.walk_forward, ca = r.cost_aware_threshold, us = r.universe_split;
+  const thr = Object.entries(ca.per_threshold || {}).map(([k, s]) => `${k}: ${pct(s.avg_trade_pct)} · Sharpe ${s.sharpe} · DD ${s.max_dd_pct}%`).join('<br>');
+  const book = (label, x) => `${label}: CAGR ${x.cagr_pct}% · Sharpe ${x.sharpe} · DD ${x.max_dd_pct}%`;
+  // [study date, card], newest first.
+  const studies = [
+    r.replication && [r.replication.date, item('Years and markets that never shaped the rules', true, r.replication.verdict,
+      `NSE ${esc(r.replication.unseen_years.years)}: ${r.replication.unseen_years.trades} trades · ${pct(r.replication.unseen_years.avg_trade_pct)} avg · t ${r.replication.unseen_years.t_stat} · random entries ${pct(r.replication.unseen_years.random_entry_pct)}<br>` +
+      r.replication.us_large_caps.map(u => `US ${esc(u.years)}: ${u.trades} trades · ${pct(u.avg_trade_pct)} avg · t ${u.t_stat} · random entries ${pct(u.random_entry_pct)}`).join('<br>') +
+      `<br>${esc(r.replication.by_breadth)}`)],
+    r.ranking_study && [r.ranking_study.date, item('Biggest percentage falls first', true, r.ranking_study.verdict,
+      `${r.ranking_study.configs} configurations<br>${esc(r.ranking_study.finding)}<br>${esc(r.ranking_study.by_window)}<br>${esc(r.ranking_study.against_chance)}`)],
+    r.sell_offs_only && [r.sell_offs_only.date, item('Trading sell-off days only', null, r.sell_offs_only.verdict,
+      `${esc(r.sell_offs_only.years)}<br>` + [['Every dip', r.sell_offs_only.every_dip], ['Sell-offs only', r.sell_offs_only.sell_offs]].map(([l, x]) =>
+      `${book(l, x)} · ${x.trades_per_year} trades/yr · CAGR at double costs ${x.cagr_double_costs_pct}%`).join('<br>'))],
+    r.idle_cash_study && [r.idle_cash_study.date, item('ETFs for the idle cash', false, r.idle_cash_study.verdict,
+      `${r.idle_cash_study.configs} configurations · each with SJ on top<br>` + [['Liquid fund', r.idle_cash_study.liquid_fund],
+      [esc(r.idle_cash_study.best_trend_core.holds), r.idle_cash_study.best_trend_core], ['NIFTY ETF always', r.idle_cash_study.index_always]].map(([l, x]) => book(l, x)).join('<br>'))],
+    r.sizing_study && [r.sizing_study.date, item('Bigger positions on sell-off days', true, r.sizing_study.verdict,
+      `${r.sizing_study.configs} configurations · ${esc(r.sizing_study.split)}<br>${esc(r.sizing_study.by_breadth)}<br>` +
+      [['Equal slots', r.sizing_study.equal_slots], ['Sell-off sizing', r.sizing_study.sell_off_sizing]].map(([l, x]) => `${book(l, x)} · held-out years ${x.oos_cagr_pct}% / ${x.oos_sharpe}`).join('<br>') +
+      `<br>Tested and rejected: ${esc(r.sizing_study.rejected)}`)],
+    [r.date, item('Cost-aware threshold', true, ca.verdict, esc(ca.costs) + '<br>' + thr + '<br>' + esc(ca.walk_forward_pick)) +
+      item('Walk-forward, out of sample', true, wf.verdict, `${esc(wf.years)} · ${wf.trades} trades · ${pct(wf.avg_trade_pct, 3)} avg · ${wf.win_rate_pct}% win · t ${wf.t_stat}`) +
+      item('Large caps vs midcaps', true, 'The edge holds in both halves of the universe with similar returns per trade; midcaps supply most of the trades.',
+        `${esc(us.basis || '')}<br>NIFTY 50: ${pct(us.large_caps_avg_pct, 3)} avg over ${us.large_caps_trades ?? '--'} trades (t ${us.large_caps_t}) · ` +
+        `Midcaps: ${pct(us.midcaps_avg_pct, 3)} avg over ${us.midcaps_trades ?? '--'} trades (t ${us.midcaps_t})`) +
+      item('Swing dip-reversal plateau', true, pl.verdict, `${pl.configs} configurations · ${pl.profitable_share_pct}% profitable · ${pl.t_above_3_share_pct}% with t > 3`) +
+      item('Other intraday families', false, fam.verdict, esc(fam.tested) + '<br>' + esc(fam.best)) +
+      item('SJ v1 intraday engine', false, v1.verdict, `${v1.trades} trades · ${v1.win_rate_pct}% win · ${v1.avg_net_r}R net per trade · t ${v1.t_stat} · ${esc(v1.data)}`)],
+  ].filter(Boolean);
+  document.getElementById('researchDate').textContent = 'LATEST ' + (studies.map(s => s[0] || '').sort().pop() || '--');
+  let shown = null;
+  document.getElementById('researchBody').innerHTML = studies.map(([date, cards]) => {
+    const heading = date !== shown ? `<div class="research-date">${esc(date)}</div>` : '';
+    shown = date;
+    return heading + cards;
+  }).join('');
+  document.getElementById('caveatBody').innerHTML = '<ul style="margin:0;padding-left:18px;">' +
+    (r.caveats || []).map(c => `<li style="font-size:11px;line-height:1.7;">${esc(c)}</li>`).join('') +
+    '<li style="font-size:11px;line-height:1.7;">Backtests use Yahoo daily data adjusted for splits and dividends; NIFTY is the price index, so the benchmark leaves out about 1.3% a year of dividends.</li>' +
+    '<li style="font-size:11px;line-height:1.7;">Most of the time the book is in cash. Its edge is a few percent a year on top of whatever idle cash earns, with small drawdowns, not a way to beat a bull market outright.</li>' +
+    '<li style="font-size:11px;line-height:1.7;">Paper trading only. Nothing here is investment advice.</li></ul>';
+}
+
+// ══════════ RISK LAB ══════════
+async function loadEventStress() {
+  const type = document.getElementById('evType').value;
+  const verified = document.getElementById('evVerified').checked ? '1' : '0';
+  const box = document.getElementById('evSummary');
+  box.innerHTML = '<div class="empty-inline"><div class="spinner"></div> Replaying past events…</div>';
+  const d = await fetchJSON(`/api/sj/event-stress?type=${type}&verified_only=${verified}`);
+  if (!d || d.error) { box.innerHTML = `<div class="empty-inline c-red">${esc(d?.error || 'Event stress unavailable')}</div>`; return; }
+  const up = (d.upcoming || []);
+  const next = document.getElementById('evUpcoming');
+  next.style.display = up.length ? 'block' : 'none';
+  next.innerHTML = up.length ? 'Coming up: ' + up.map(e => `<b>${esc(e.title)}</b> ${esc(e.date)} <span class="c-dim">(${esc(e.source)})</span>`).join(' · ') : '';
+  const m = d.market, st = d.strategy || {}, b = d.book;
+  const cell = (t, v, sub, c='') => `<div class="ev-cell"><div class="t">${t}</div><div class="v ${c}">${v}</div><div class="s">${sub}</div></div>`;
+  const ratio = m.normal_day.abs_mean_pct ? (m.event_day.abs_mean_pct / m.normal_day.abs_mean_pct) : null;
+  box.innerHTML = !m.event_day.n ? '<div class="empty-inline">No past events of this type in the data.</div>' :
+    cell(`NIFTY on ${m.event_day.n} past events`, `${ratio ? ratio.toFixed(1) + '×' : '--'} a normal day`,
+         `average move ${m.event_day.abs_mean_pct.toFixed(2)}% vs ${m.normal_day.abs_mean_pct.toFixed(2)}% · down ${m.event_day.down_share_pct}% of the time · worst ${pct(m.event_day.worst_pct)}`) +
+    cell('NIFTY, 3 sessions', pct(m.event_3d.mean_pct), `bad 1-in-10 ${pct(m.event_3d.bad_pct)} · worst ${pct(m.event_3d.worst_pct)}`, cls(m.event_3d.mean_pct)) +
+    (st.event_day ? cell('SJ book on event days', pct(st.event_day.mean_pct, 3),
+         `normal day ${pct(st.normal_day.mean_pct, 3)} · worst ${pct(st.event_day.worst_pct)}`, cls(st.event_day.mean_pct)) : '') +
+    (st.trades_across_event?.n ? cell('Trades held across one', pct(st.trades_across_event.mean_pct),
+         `${st.trades_across_event.n} trades vs ${pct(st.other_trades.mean_pct)} for the other ${st.other_trades.n}`, cls(st.trades_across_event.mean_pct - st.other_trades.mean_pct)) : '') +
+    cell(`Open book (${b.positions} positions)`, b.positions ? rupees(b.worst_pnl) : '--',
+         b.positions ? `worst replay · bad 1-in-10 ${rupees(b.bad_pnl)} · median ${rupees(b.median_pnl)}` +
+           (b.worst_pct_of_equity != null ? ` · worst = ${pct(b.worst_pct_of_equity)} of equity` : '') : 'No open SJ positions', b.positions ? cls(b.worst_pnl) : '');
+  document.getElementById('evRows').innerHTML = d.positions.length ? d.positions.map(p => p.n ? `<tr>
+      <td>${esc(p.symbol)}</td><td class="num">${rupees(p.value)}</td><td class="num">${p.n}</td>
+      <td class="num ${cls(p.median_pct)}">${pct(p.median_pct)}</td><td class="num ${cls(p.bad_pct)}">${pct(p.bad_pct)}</td>
+      <td class="num ${cls(p.worst_pct)}">${pct(p.worst_pct)}</td><td class="num ${cls(p.worst_pnl)}">${fmtMoney(p.worst_pnl)}</td>
+      <td class="${p.earnings_date ? 'c-amber' : 'c-dim'}">${p.earnings_date ? esc(p.earnings_date) : '--'}</td></tr>`
+    : `<tr><td>${esc(p.symbol)}</td><td colspan="7" class="c-dim">${esc(p.note || 'No history')}</td></tr>`).join('')
+    : '<tr><td colspan="8" class="empty-inline">The SJ paper book holds no positions; the market and strategy rows above still apply to new entries.</td></tr>';
+  document.getElementById('evDates').innerHTML = d.events.map(e =>
+    `${esc(e.date)}${e.session !== e.date ? ' → ' + esc(e.session) : ''} ${esc(e.label)}: NIFTY ${pct(e.nifty_pct)}` +
+    `${e.sj_book_pct != null ? ', SJ book ' + pct(e.sj_book_pct, 3) : ''}${e.source.includes('unverified') ? ' <span class="c-amber">unverified</span>' : ''}`).join('<br>');
+  document.getElementById('evNotes').innerHTML = d.notes.map(esc).join(' · ');
+}
+document.getElementById('evType').addEventListener('change', loadEventStress);
+document.getElementById('evVerified').addEventListener('change', loadEventStress);
+
+async function loadRiskLab() {
+  if (!S.eventStress) { S.eventStress = true; loadEventStress(); }
+  if (!S.bt || !S.trades.length || S.risk) return;
+  const data = await fetchJSON('/api/sj/risk-analysis', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({trades: S.trades.map(t => ({pnl: t.pnl, symbol: t.symbol})),
+                          equity: S.bt.equity_curve, capital: S.bt.initial_capital}),
+  });
+  if (!data || data.error) return;
+  S.risk = data;
+  renderRiskGauge(data.risk_score);
+  renderVaR(data.var_analysis);
+  renderKelly(data.kelly);
+  renderDrawdown(data.drawdown);
+  renderCosts();
+}
+
+function renderRiskGauge(rs) {
+  if (!rs) return;
+  const canvas = document.getElementById('riskGauge');
+  const ratio = window.devicePixelRatio || 1;
+  canvas.width = 120 * ratio; canvas.height = 120 * ratio; canvas.style.width = '120px'; canvas.style.height = '120px';
+  const ctx = canvas.getContext('2d'); ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.clearRect(0, 0, 120, 120);
+  ctx.beginPath(); ctx.arc(60, 60, 50, -Math.PI * 0.75, Math.PI * 0.75); ctx.strokeStyle = '#1a1a22'; ctx.lineWidth = 8; ctx.lineCap = 'round'; ctx.stroke();
+  const score = rs.score || 0;
+  const color = score < 25 ? '#3DA06A' : score < 50 ? '#E8A317' : '#DC3545';
+  ctx.beginPath(); ctx.arc(60, 60, 50, -Math.PI * 0.75, -Math.PI * 0.75 + score / 100 * Math.PI * 1.5); ctx.strokeStyle = color; ctx.stroke();
+  const val = document.getElementById('riskScoreVal');
+  val.textContent = score; val.style.color = color;
+  document.getElementById('riskScoreRating').textContent = rs.rating || '';
+  document.getElementById('riskBreakdown').innerHTML = '<div class="stats-grid" style="text-align:left;">' +
+    Object.entries(rs.components || {}).map(([k, v]) => `<div class="stat-row"><span class="stat-label">${esc(k.replace(/_/g, ' '))}</span><span class="stat-value">${v}/25</span></div>`).join('') + '</div>';
+}
+
+function renderVaR(v) {
+  if (!v) return;
+  document.getElementById('varBody').innerHTML = `<div class="stats-grid">
+    <div class="stat-row"><span class="stat-label">VaR 95%</span><span class="stat-value c-red">${rupees(-v.var_amount)}</span></div>
+    <div class="stat-row"><span class="stat-label">CVaR (expected shortfall)</span><span class="stat-value c-red">${rupees(-v.cvar_amount)}</span></div>
+    <div class="stat-row"><span class="stat-label">Method</span><span class="stat-value">${esc(v.method)}</span></div>
+  </div>
+  <div class="sj-note" style="margin-top:10px;">One trade in twenty loses more than ${rupees(v.var_amount)}; those worst trades average ${rupees(-v.cvar_amount)}. A normal position is 1/${S.bt.params.slots} of equity${S.bt.params.panic_breadth ? ` and a sell-off-day position 1/${Math.min(S.bt.params.panic_slots, S.bt.params.slots)}` : ''}, so a single bad trade is a small share of the book.</div>`;
+}
+
+function renderKelly(k) {
+  if (!k) return;
+  const slot = 100 / (S.bt.params.slots || 15);
+  const panicSlot = S.bt.params.panic_breadth ? 100 / Math.min(S.bt.params.panic_slots, S.bt.params.slots || 15) : null;
+  document.getElementById('kellyBody').innerHTML = `<div class="stats-grid">
+    <div class="stat-row"><span class="stat-label">Full Kelly</span><span class="stat-value">${(k.full_kelly * 100).toFixed(1)}%</span></div>
+    <div class="stat-row"><span class="stat-label">Half Kelly</span><span class="stat-value c-green">${(k.half_kelly * 100).toFixed(1)}%</span></div>
+    <div class="stat-row"><span class="stat-label">Quarter Kelly</span><span class="stat-value">${(k.quarter_kelly * 100).toFixed(1)}%</span></div>
+    <div class="stat-row"><span class="stat-label">SJ v2 position size</span><span class="stat-value c-blue">${slot.toFixed(1)}%${panicSlot ? ` · ${panicSlot.toFixed(1)}% on sell-off days` : ''}</span></div>
+  </div>
+  <div class="sj-note" style="margin-top:10px;">Kelly treats the average loss as the whole stake, while an SJ position rarely loses more than a few percent of its value. Read it as an upper bound on aggression, not a sizing rule.</div>`;
+}
+
+function renderDrawdown(dd) {
+  const statsEl = document.getElementById('ddStats');
+  if (!dd || !dd.underwater_curve) { statsEl.innerHTML = ''; return; }
+  const ctx = getCtx('drawdownChart');
+  if (ctx) {
+    const W = ctx.W, H = ctx.H, uw = dd.underwater_curve;
+    const pad = {t: 10, r: 10, b: 18, l: 10}, pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+    const maxDD = Math.max(...uw.map(Math.abs), 1);
+    const pts = uw.map((v, i) => [pad.l + i / Math.max(uw.length - 1, 1) * pw, pad.t + Math.abs(v) / maxDD * ph]);
+    drawArea(ctx, [[pad.l, pad.t], ...pts, [pts[pts.length - 1][0], pad.t]], 'rgba(220,53,69,0.15)');
+    drawLine(ctx, pts, '#DC3545', 1.2);
+    drawText(ctx, '0%', pad.l, pad.t - 2, '#8a8a97', 8);
+    drawText(ctx, '-' + maxDD.toFixed(1) + '%', pad.l, H - 4, '#DC3545', 8);
+    drawText(ctx, S.bt.start + ' → ' + S.bt.end, W - pad.r, H - 4, '#8a8a97', 8, 'right');
+  }
+  const row = (l, v, c='') => `<div class="stat-row"><span class="stat-label">${l}</span><span class="stat-value ${c}">${v}</span></div>`;
+  statsEl.innerHTML = row('Max drawdown', '-' + Number(dd.max_drawdown).toFixed(2) + '%', 'c-red') +
+    row('Average drawdown', '-' + Number(dd.avg_drawdown).toFixed(2) + '%', 'c-amber') +
+    row('Current drawdown', '-' + Number(dd.current_drawdown).toFixed(2) + '%') +
+    row('Longest drawdown', dd.max_dd_duration + ' sessions') +
+    row('Back from the deepest point', dd.recovery_time == null ? 'not yet' : dd.recovery_time + ' sessions');
+}
+
+function renderCosts() {
+  const d = S.bt, n = S.trades.length;
+  if (!n) return;
+  const notional = S.trades.reduce((s, t) => s + t.entry * t.quantity, 0);
+  const net = S.trades.reduce((s, t) => s + t.pnl, 0), gross = net + d.total_charges;
+  const avgPos = notional / n;
+  const row = (l, v, c='') => `<div class="stat-row"><span class="stat-label">${l}</span><span class="stat-value ${c}">${v}</span></div>`;
+  document.getElementById('costBody').innerHTML =
+    row('Average position', rupees(avgPos)) +
+    row('Charges per trade', rupees(d.total_charges / n, 2)) +
+    row('Round-trip cost', (d.total_charges / notional * 100).toFixed(2) + '% of position', 'c-amber') +
+    row('Of which DP charge', (15.93 / avgPos * 100).toFixed(2) + '% (₹15.93 per sale)') +
+    row('Gross edge per trade', pct(gross / notional * 100), cls(gross)) +
+    row('Net edge per trade', pct(net / notional * 100), cls(net)) +
+    `<div class="sj-note" style="padding:10px;">Fixed charges hurt small positions most. With ${rupees(d.initial_capital)} over ${d.params.slots} slots, the depository charge alone costs ${(15.93 / avgPos * 100).toFixed(2)}% per trade; a ₹10 lakh book pays a tenth of that.</div>`;
+}
+
+// ══════════ MONTE CARLO ══════════
+async function loadMonteCarlo(force=false) {
+  if (!S.bt || !S.trades.length || (S.mc && !force)) return;
+  const sims = parseInt(document.getElementById('mcSims').value, 10) || 1000;
+  document.getElementById('wfBody').innerHTML = '<div class="empty-inline"><div class="spinner"></div></div>';
+  const data = await fetchJSON('/api/sj/monte-carlo', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({trades: S.trades.map(t => ({pnl: t.pnl})), capital: S.bt.initial_capital, simulations: sims}),
+  });
+  if (!data || data.error) {
+    document.getElementById('wfBody').innerHTML = `<div class="empty-inline c-red">${esc(data?.error || 'Monte Carlo failed')}</div>`;
+    return;
+  }
+  S.mc = data;
+  const set = (id, text) => { document.getElementById(id).textContent = text; };
+  set('mcExpReturn', pct(data.expected_return_pct, 1));
+  set('mcProbProfit', Number(data.prob_profit_pct).toFixed(1) + '%');
+  set('mcRuin', Number(data.risk_of_ruin_pct).toFixed(1) + '%');
+  set('mcWorst', pct(data.worst_case, 1));
+  set('mcMeanDD', '-' + Number(data.mean_max_drawdown).toFixed(1) + '%');
+  set('mcProbDouble', Number(data.prob_double_pct).toFixed(1) + '%');
+  drawMCChart(data);
+  drawMCHistogram(data);
+  renderWalkForward(data.walk_forward);
+}
+
+function drawMCChart(data) {
+  const ctx = getCtx('mcChart'); if (!ctx) return;
+  const W = ctx.W, H = ctx.H, curves = data.equity_curves || [];
+  if (!curves.length) return;
+  const n = curves[0].length, initial = data.initial_capital;       // each path is thinned to n points
+  const pad = {t: 16, r: 64, b: 22, l: 10}, pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+  let lo = Infinity, hi = -Infinity;
+  [...curves, data.worst_curve].forEach(c => c.forEach(v => { lo = Math.min(lo, v); hi = Math.max(hi, v); }));
+  lo *= 0.97; hi *= 1.03;
+  const X = i => pad.l + i / Math.max(n - 1, 1) * pw, Y = v => pad.t + mapRange(v, lo, hi, ph, 0);
+  for (let i = 0; i <= 4; i++) {
+    const v = lo + (hi - lo) * i / 4;
+    drawLine(ctx, [[pad.l, Y(v)], [W - pad.r, Y(v)]], '#14141a', 0.5);
+    drawText(ctx, rupees(v), W - pad.r + 4, Y(v) + 3, '#8a8a97', 8);
+  }
+  curves.forEach(c => drawLine(ctx, c.map((v, i) => [X(i), Y(v)]), 'rgba(46,125,80,0.08)', 0.6));
+  drawLine(ctx, data.median_curve.map((v, i) => [X(i), Y(v)]), '#3DA06A', 2);
+  drawLine(ctx, data.worst_curve.map((v, i) => [X(i), Y(v)]), '#DC3545', 1, [3, 3]);
+  drawLine(ctx, [[pad.l, Y(initial)], [W - pad.r, Y(initial)]], '#E8A317', 1, [4, 4]);
+  drawText(ctx, 'Start', pad.l, H - 5, '#8a8a97', 8);
+  drawText(ctx, 'Trade ' + data.num_trades_per_sim, W - pad.r, H - 5, '#8a8a97', 8, 'right');
+}
+
+function drawMCHistogram(data) {
+  const ctx = getCtx('mcHistChart'); if (!ctx) return;
+  const W = ctx.W, H = ctx.H, hist = data.histogram;
+  if (!hist || !hist.counts) return;
+  const counts = hist.counts, edges = hist.edges;
+  const pad = {t: 10, r: 10, b: 22, l: 10}, pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+  const maxC = Math.max(...counts, 1), bw = pw / counts.length;
+  counts.forEach((c, i) => {
+    const h = c / maxC * ph;
+    ctx.fillStyle = (edges[i] + edges[i + 1]) / 2 >= 0 ? 'rgba(61,160,106,0.65)' : 'rgba(220,53,69,0.55)';
+    ctx.fillRect(pad.l + i * bw, pad.t + ph - h, Math.max(1, bw - 1), h);
+  });
+  const lo = edges[0], hi = edges[edges.length - 1];
+  if (lo < 0 && hi > 0) { const zx = pad.l + (-lo) / (hi - lo) * pw; drawLine(ctx, [[zx, pad.t], [zx, pad.t + ph]], 'rgba(255,255,255,0.3)', 1, [3, 3]); }
+  drawText(ctx, fmt(lo, 0) + '%', pad.l, H - 5, '#DC3545', 8);
+  drawText(ctx, sgn(hi, 0) + '%', W - pad.r, H - 5, '#3DA06A', 8, 'right');
+  drawText(ctx, data.num_simulations + ' simulations · total return', W / 2, H - 5, '#8a8a97', 8, 'center');
+}
+
+function renderWalkForward(wf) {
+  const el = document.getElementById('wfBody');
+  if (!wf || !wf.folds) { el.innerHTML = `<div class="empty-inline">${esc(wf?.error || 'Not enough trades')}</div>`; return; }
+  el.innerHTML = `<div style="margin-bottom:10px;padding:8px;border-radius:var(--radius);border:1px solid ${wf.robust ? 'var(--green)' : 'var(--red)'};font-family:var(--mono);font-size:10px;">
+      <b class="${wf.robust ? 'c-green' : 'c-red'}">${wf.robust ? 'CONSISTENT' : 'INCONSISTENT'}</b> across ${wf.folds.length} blocks of consecutive trades · median consistency ${Number(wf.avg_consistency_pct || 0).toFixed(0)}% (later trades' profit per trade vs earlier, 100% = unchanged)</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;font-family:var(--mono);">` +
+    wf.folds.map((f, i) => `<div style="background:var(--bg-row);padding:8px;border-radius:var(--radius);border:1px solid var(--border);">
+      <div style="font-size:8px;color:var(--text-dim);letter-spacing:1px;margin-bottom:4px;">BLOCK ${i + 1}</div>
+      <div style="font-size:9px;">First 70%: <span class="${cls(f.in_sample_pnl)}">${fmtMoney(f.in_sample_pnl)}</span></div>
+      <div style="font-size:9px;">Last 30%: <span class="${cls(f.out_sample_pnl)}">${fmtMoney(f.out_sample_pnl)}</span></div>
+      <div style="font-size:9px;">Win ${Number(f.in_sample_wr || 0).toFixed(0)}% / ${Number(f.out_sample_wr || 0).toFixed(0)}%</div></div>`).join('') + '</div>';
+}
+
+// ══════════ TRADE LOG ══════════
+function filteredTrades() {
+  const outcome = document.getElementById('tradeFilter').value;
+  const reason = document.getElementById('tradeReason').value;
+  const q = document.getElementById('tradeSearch').value.trim().toUpperCase();
+  let trades = S.trades.filter(t =>
+    (outcome === 'all' || (outcome === 'winners' ? t.pnl > 0 : t.pnl <= 0)) &&
+    (reason === 'all' || t.reason === reason) && (!q || t.symbol.includes(q)));
+  const col = S.sortCol, dir = S.sortAsc ? 1 : -1;
+  return trades.sort((a, b) => (typeof a[col] === 'string' ? a[col].localeCompare(b[col]) : a[col] - b[col]) * dir);
+}
+
+function renderTradeTable() {
+  const tbody = document.getElementById('tradeTableBody');
+  if (!S.trades.length) return;
+  const rows = filteredTrades(), shown = rows.slice(0, 600);
+  document.getElementById('tradeCount').textContent = rows.length + ' trades' + (rows.length > shown.length ? ` (first ${shown.length} shown)` : '');
+  tbody.innerHTML = shown.map(t => `<tr>
+      <td class="sym">${esc(t.symbol)}</td><td>${esc(t.entry_time)}</td><td>${esc(t.exit_time)}</td><td class="num">${t.hold_days}</td>
+      <td class="num">${fmtPrice(t.entry)}</td><td class="num">${fmtPrice(t.exit)}</td><td class="num">${t.quantity}</td>
+      <td class="num c-dim">${pct(t.dip_pct, 1)}</td><td class="num ${cls(t.pnl)}" style="font-weight:600;">${fmtMoney(t.pnl, 2)}</td>
+      <td class="num ${cls(t.return_pct)}">${pct(t.return_pct)}</td>
+      <td><span class="tag ${t.reason === 'BOUNCE' ? 'tag-green' : t.reason === 'STOP' ? 'tag-red' : 'tag-amber'}" style="font-size:8px;">${esc(t.reason)}</span></td></tr>`).join('')
+    || '<tr><td colspan="11" class="empty-inline">No trades match the filters</td></tr>';
+  const pnl = rows.reduce((s, t) => s + t.pnl, 0), wins = rows.filter(t => t.pnl > 0).length;
+  const summary = document.getElementById('tradeSummary');
+  summary.style.display = 'flex';
+  summary.innerHTML = `<span>Showing <b>${rows.length}</b></span>
+    <span>Net P&amp;L <b class="${cls(pnl)}">${fmtMoney(pnl)}</b></span>
+    <span>Win rate <b>${rows.length ? (wins / rows.length * 100).toFixed(1) : 0}%</b></span>
+    <span>Avg return <b class="${cls(pnl)}">${pct(rows.length ? rows.reduce((s, t) => s + t.return_pct, 0) / rows.length : 0)}</b></span>`;
+}
+
+function sortTrades(col) {
+  if (S.sortCol === col) S.sortAsc = !S.sortAsc; else { S.sortCol = col; S.sortAsc = false; }
+  renderTradeTable();
+}
+
+window.addEventListener('resize', () => {
+  if (!S.bt) return;
+  if (LIVE_TAB.current === 'analytics') { drawYearChart(S.bt); drawDistribution(); }
+  if (LIVE_TAB.current === 'montecarlo' && S.mc) { drawMCChart(S.mc); drawMCHistogram(S.mc); }
+  if (LIVE_TAB.current === 'risk' && S.risk) renderDrawdown(S.risk.drawdown);
+});
+
+// ══════════ INIT ══════════
+document.addEventListener('DOMContentLoaded', async () => {
+  loadSetups();
+  loadBook();
+  poll(loadBook, 60);
+  poll(loadSJNews, 30);
+  const existing = await fetchJSON('/api/sj/trade-history');
+  if (existing && existing.equity_dates && existing.trade_history?.length) applyBacktest(existing);
+  else await runSJBacktest();
+});
+</script>
+{% endblock %}

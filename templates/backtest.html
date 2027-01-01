@@ -1,0 +1,615 @@
+{% extends "base.html" %}
+{% set needs_charts = true %}
+{% block title %}Jakhade Trading Console — Backtesting{% endblock %}
+{% block page_title %}Backtesting Lab{% endblock %}
+
+{% block extra_styles %}
+<style>
+.bt-layout {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 16px;
+  height: calc(100vh - var(--header-h) - var(--status-h) - 32px);
+}
+
+.bt-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+}
+
+.bt-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.form-group { margin-bottom: 10px; }
+
+.symbol-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.sym-chip {
+  font-family: var(--mono);
+  font-size: 9px;
+  padding: 3px 8px;
+  border: 1px solid var(--border-hi);
+  border-radius: 3px;
+  cursor: pointer;
+  color: var(--text-dim);
+  transition: all 0.15s;
+  background: transparent;
+}
+.sym-chip.selected { border-color: var(--green); color: var(--green-light); background: var(--green-glow); }
+.sym-chip:hover { border-color: var(--text-dim); }
+.sym-chip .chip-x {
+  margin-left: 4px;
+  font-size: 10px;
+  color: var(--red);
+  cursor: pointer;
+  opacity: 0.6;
+}
+.sym-chip .chip-x:hover { opacity: 1; }
+.sym-chip.custom { border-style: dashed; }
+.sym-chip.validating { opacity: 0.5; animation: pulse 1s infinite; }
+@keyframes pulse { 0%,100% { opacity:0.5; } 50% { opacity:1; } }
+
+#btEquityChart { width: 100%; height: 300px; }
+#mcChart { width: 100%; height: 250px; }
+
+.mc-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.mc-stat {
+  background: var(--bg-row);
+  padding: 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+}
+.mc-stat-label {
+  font-family: var(--mono);
+  font-size: 8px;
+  color: var(--text-dim);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.mc-stat-value {
+  font-family: var(--mono);
+  font-size: 16px;
+  font-weight: 700;
+  margin-top: 2px;
+}
+
+.percentile-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-family: var(--mono);
+  font-size: 10px;
+}
+.percentile-label { min-width: 30px; color: var(--text-dim); text-align: right; }
+.percentile-track { flex: 1; height: 6px; background: var(--border); border-radius: 3px; position: relative; overflow: hidden; }
+.percentile-fill { height: 100%; border-radius: 3px; }
+.percentile-val { min-width: 60px; text-align: right; }
+
+.mc-curves-container { position: relative; }
+.mc-curves-canvas { width: 100%; height: 220px; }
+
+.bt-result-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 40px;
+  color: var(--text-dim);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.strat-breakdown-row {
+  display: grid;
+  grid-template-columns: 80px 1fr 60px 60px 60px;
+  padding: 6px 10px;
+  font-family: var(--mono);
+  font-size: 10px;
+  border-bottom: 1px solid var(--border);
+  align-items: center;
+}
+.strat-breakdown-row:hover { background: var(--bg-hover); }
+.strat-breakdown-name { font-weight: 600; color: var(--cream); }
+
+@media (max-width: 1000px) {
+  .bt-layout { grid-template-columns: 1fr; }
+}
+.bt-honesty { display:flex; gap:14px; align-items:flex-start; margin-bottom:12px; padding:10px 12px; border:1px solid var(--border-hi); border-radius:var(--radius); background:var(--bg-card); }
+.bt-honesty .grade { font-family:var(--serif); font-size:40px; line-height:1; min-width:44px; text-align:center; }
+.bt-honesty .grade.g-A, .bt-honesty .grade.g-B { color:var(--green-bright); }
+.bt-honesty .grade.g-C { color:var(--amber); }
+.bt-honesty .grade.g-D, .bt-honesty .grade.g-F { color:var(--red); }
+.bt-honesty .t { font-family:var(--mono); font-size:9px; letter-spacing:1.2px; color:var(--text-dim); text-transform:uppercase; }
+.bt-honesty .s { font-size:12px; color:var(--text-bright); margin:3px 0 6px; line-height:1.45; }
+.bt-honesty ul { margin:0; padding-left:16px; font-size:10px; color:var(--text-dim); line-height:1.6; }
+.bt-honesty li.fail { color:var(--red); }
+.bt-honesty li.warn { color:var(--amber); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="bt-layout fade-in">
+  <!-- Sidebar: Controls -->
+  <div class="bt-sidebar">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Backtest Config</span>
+      </div>
+      <div class="card-body">
+        <div class="form-group">
+          <label class="form-label">Starting Capital (INR)</label>
+          <input class="input" type="number" id="btCapital" value="100000" min="100" step="1000">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Days to Simulate</label>
+          <input class="input" type="number" id="btDays" value="60" min="5" max="365">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Symbols</label>
+          <div class="sym-autocomplete" style="margin-bottom:6px;">
+            <input class="input" type="text" id="btSymSearch" placeholder="Search: AAPL, Bitcoin, Pharma..." style="flex:1;font-size:10px;padding:5px 8px;" autocomplete="off">
+            <div class="sym-dropdown" id="btSymDropdown"></div>
+          </div>
+          <div class="symbol-chips" id="btSymbols">
+            <span class="sym-chip selected" data-sym="RELIANCE">RELIANCE</span>
+            <span class="sym-chip selected" data-sym="SBIN">SBIN</span>
+            <span class="sym-chip selected" data-sym="TMPV">TMPV</span>
+            <span class="sym-chip selected" data-sym="HDFCBANK">HDFCBANK</span>
+            <span class="sym-chip selected" data-sym="INFY">INFY</span>
+            <span class="sym-chip" data-sym="TCS">TCS</span>
+            <span class="sym-chip" data-sym="ITC">ITC</span>
+            <span class="sym-chip" data-sym="BAJFINANCE">BAJFIN</span>
+            <span class="sym-chip" data-sym="WIPRO">WIPRO</span>
+          </div>
+          <div style="font-size:8px;color:var(--text-muted);margin-top:4px;">NSE: RELIANCE, TCS | US: AAPL, TSLA | Crypto: BTC-USD | Index: ^NSEI</div>
+        </div>
+        <div class="form-group" style="margin-top:8px;">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:10px;color:var(--text-dim);">
+            <input type="checkbox" id="btRealData" style="accent-color:var(--green);" checked>
+            <span>Use Real Market Data</span>
+            <span style="font-size:8px;color:var(--amber);opacity:0.7;">(Yahoo Finance; unchecked = synthetic random prices for testing only)</span>
+          </label>
+        </div>
+        <button class="btn btn-primary" style="width:100%; margin-top:8px;" onclick="runBacktest()" id="btRunBtn">
+          Run Backtest
+        </button>
+        <div id="btError" class="c-red" style="font-family:var(--mono);font-size:10px;margin-top:6px;" role="alert"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Monte Carlo</span>
+      </div>
+      <div class="card-body">
+        <div class="form-group">
+          <label class="form-label">Simulations</label>
+          <input class="input" type="number" id="mcSims" value="1000" min="100" max="5000" step="100">
+        </div>
+        <button class="btn" style="width:100%;" onclick="runMonteCarlo()" id="mcRunBtn">
+          Run Monte Carlo
+        </button>
+        <p style="font-size:9px; color:var(--text-muted); margin-top:6px; font-family:var(--mono);">
+          Requires completed backtest first
+        </p>
+      </div>
+    </div>
+
+    <!-- Results summary card -->
+    <div class="card" id="btSummaryCard" style="display:none;">
+      <div class="card-header">
+        <span class="card-title">Results</span>
+      </div>
+      <div class="card-body" id="btSummary"></div>
+    </div>
+  </div>
+
+  <!-- Main: Results -->
+  <div class="bt-main">
+    <!-- Placeholder -->
+    <div id="btPlaceholder" class="card">
+      <div class="empty-state">
+        <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        <h3 style="color:var(--text-dim); font-size:14px; font-family:var(--serif);">Configure & Run a Backtest</h3>
+        <p>Set your parameters on the left and hit Run. Results will appear here with equity curves, trade analysis, and strategy breakdowns.</p>
+      </div>
+    </div>
+
+    <!-- Loading -->
+    <div id="btLoading" style="display:none;">
+      <div class="card">
+        <div class="bt-result-loading">
+          <span class="spinner"></span>
+          <span>Running backtest simulation...</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Results (hidden until run) -->
+    <div id="btResults" style="display:none;">
+      <div id="btDataNote" style="display:none;margin-bottom:10px;padding:8px 12px;border:1px solid var(--amber);border-radius:var(--radius);background:var(--amber-dim);font-family:var(--mono);font-size:10px;color:var(--amber);"></div>
+      <!-- KPIs -->
+      <div id="btHonesty" class="bt-honesty" style="display:none;"></div>
+      <div class="kpi-grid kpi-grid-6 mb-md" id="btKpis"></div>
+
+      <!-- Equity Chart -->
+      <div class="card mb-md">
+        <div class="card-header">
+          <span class="card-title">Equity Curve</span>
+          <span class="card-badge" id="btEqBadge">--</span>
+        </div>
+        <div class="card-body" style="padding:0;">
+          <div id="btEquityChart"></div>
+        </div>
+      </div>
+
+      <!-- Strategy Breakdown + Trade Table -->
+      <div class="grid-2 mb-md">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Strategy Breakdown</span>
+          </div>
+          <div id="btStratBreakdown" style="max-height:300px; overflow-y:auto;"></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Trade Log</span>
+            <span class="card-badge" id="btTradeCount">0</span>
+          </div>
+          <div id="btTradeLog" style="max-height:300px; overflow-y:auto;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Monte Carlo Results -->
+    <div id="mcResults" style="display:none;">
+      <div class="card mb-md">
+        <div class="card-header">
+          <span class="card-title">Monte Carlo Simulation</span>
+          <span class="card-badge" id="mcSimCount">--</span>
+        </div>
+        <div class="card-body">
+          <div class="mc-stat-grid mb-md" id="mcStats"></div>
+
+          <div class="form-label mb-sm">Return Distribution Percentiles</div>
+          <div id="mcPercentiles" class="mb-md"></div>
+
+          <div class="form-label mb-sm">Simulated Equity Paths</div>
+          <canvas id="mcCurvesCanvas" class="mc-curves-canvas"></canvas>
+          <div class="chart-legend">
+            <span><span class="chart-legend-dot" style="background:rgba(46,125,80,0.3)"></span>50 of the runs</span>
+            <span><span class="chart-legend-dot" style="background:#3DA06A"></span>Middle result</span>
+            <span><span class="chart-legend-dot" style="background:var(--red)"></span>Worst result</span>
+            <span><span class="chart-legend-dot" style="background:var(--amber)"></span>Start capital</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Walk-Forward -->
+      <div class="card" id="wfCard" style="display:none;">
+        <div class="card-header">
+          <span class="card-title">Walk-Forward Analysis</span>
+          <span class="card-badge" id="wfBadge">--</span>
+        </div>
+        <div class="card-body" id="wfBody"></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+/* Symbol chip toggles */
+document.querySelectorAll('.sym-chip').forEach(chip => {
+  chip.addEventListener('click', (e) => {
+    if (e.target.classList.contains('chip-x')) return;
+    chip.classList.toggle('selected');
+  });
+});
+
+function getSelectedSymbols() {
+  return [...document.querySelectorAll('.sym-chip.selected')].map(c => c.dataset.sym);
+}
+
+/* Autocomplete: add symbol from search */
+function addSymbolChip(sym, meta) {
+  // Skip if already exists
+  const existing = document.querySelector(`.sym-chip[data-sym="${sym}"]`);
+  if (existing) {
+    existing.classList.add('selected');
+    return;
+  }
+
+  const chip = document.createElement('span');
+  chip.className = 'sym-chip custom selected';
+  chip.dataset.sym = sym;
+  const label = meta ? `${sym}` : sym;
+  chip.innerHTML = `${label}<span class="chip-x" onclick="event.stopPropagation();this.parentElement.remove()">×</span>`;
+  if (meta) chip.title = `${meta.name} (${meta.market})`;
+  chip.addEventListener('click', (e) => {
+    if (e.target.classList.contains('chip-x')) return;
+    chip.classList.toggle('selected');
+  });
+  document.getElementById('btSymbols').appendChild(chip);
+}
+
+// Init autocomplete on page load
+initSymbolAutocomplete('btSymSearch', 'btSymDropdown', addSymbolChip);
+
+let btChart = null;
+let btSeries = null;
+
+async function runBacktest() {
+  const btn = document.getElementById('btRunBtn');
+  btn.disabled = true;
+  btn.textContent = 'Running...';
+  document.getElementById('btError').textContent = '';
+
+  document.getElementById('btPlaceholder').style.display = 'none';
+  document.getElementById('btLoading').style.display = 'block';
+  document.getElementById('btResults').style.display = 'none';
+
+  const data = await fetchJSON('/api/backtest/run', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({
+      capital: parseFloat(document.getElementById('btCapital').value),
+      days: parseInt(document.getElementById('btDays').value),
+      symbols: getSelectedSymbols(),
+      use_real_data: document.getElementById('btRealData').checked,
+    })
+  });
+
+  btn.disabled = false;
+  btn.textContent = 'Run Backtest';
+  document.getElementById('btLoading').style.display = 'none';
+
+  if (!data || data.error) {
+    document.getElementById('btPlaceholder').style.display = 'block';
+    document.getElementById('btError').textContent = data ? data.error : 'Backtest failed — check the connection.';
+    return;
+  }
+
+  document.getElementById('btResults').style.display = 'block';
+  renderBacktestResults(data);
+}
+
+function renderHonesty(h) {
+  const box = document.getElementById('btHonesty');
+  if (!h) { box.style.display = 'none'; return; }
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  box.innerHTML = `<div class="grade g-${esc(h.grade)}">${esc(h.grade)}</div>
+    <div><div class="t">Honesty score · ${h.score}/100 · how much of this result to believe</div>
+    <div class="s">${esc(h.summary)}</div>
+    <ul>${h.checks.filter(c => c.status !== 'not_tested').map(c =>
+      `<li class="${esc(c.status)}"><b>${esc(c.label)}:</b> ${esc(c.evidence)}</li>`).join('')}</ul></div>`;
+  box.style.display = 'flex';
+}
+
+function renderBacktestResults(d) {
+  const note = document.getElementById('btDataNote');
+  const failed = (d.failed_symbols || []).map(f => f.symbol).join(', ');
+  if (d.data_source === 'synthetic') {
+    note.textContent = 'SYNTHETIC DATA — these prices are randomly generated to exercise the strategy code. The results say nothing about real markets.';
+  } else if (failed) {
+    note.textContent = 'No Yahoo data for: ' + failed + ' (skipped).';
+  }
+  note.style.display = (d.data_source === 'synthetic' || failed) ? 'block' : 'none';
+  renderHonesty(d.honesty);
+
+  // KPIs
+  const kpis = [
+    {label:'Final Capital', value:rupees(d.current_capital), cls:'c-cream'},
+    {label:'Total Return', value:fmtPct(d.total_return_pct), cls:d.total_return_pct>=0?'c-green':'c-red'},
+    {label:'Total Trades', value:d.total_trades, cls:'c-cream'},
+    {label:'Win Rate', value:(d.win_rate_pct||0).toFixed(1)+'%', cls:d.win_rate_pct>=50?'c-green':'c-red'},
+    {label:'Profit Factor', value:fmtPF(d.profit_factor, d.total_trades), cls:!d.total_trades?'c-dim':d.profit_factor==null||d.profit_factor>=1.5?'c-green':d.profit_factor>=1?'c-amber':'c-red'},
+    {label:'Max Drawdown', value:(d.max_drawdown_pct||0).toFixed(1)+'%', cls:'c-red'},
+  ];
+  document.getElementById('btKpis').innerHTML = kpis.map(k =>
+    `<div class="kpi-box"><span class="kpi-label">${k.label}</span><span class="kpi-value ${k.cls}">${k.value}</span></div>`
+  ).join('');
+
+  // Equity chart
+  const container = document.getElementById('btEquityChart');
+  if (btChart) { btChart.remove(); btChart = null; }
+  btChart = newChart(container, {timeScale: {tickMarkFormatter: tradeTick}, localization: {timeFormatter: tradeLabel}});
+  btSeries = btChart.addAreaSeries({
+    topColor:'rgba(46,125,80,0.3)', bottomColor:'rgba(46,125,80,0.02)',
+    lineColor:'#2E7D50', lineWidth:2, priceFormat:RUPEE_AXIS,
+  });
+  if (d.equity_curve) {
+    const data = d.equity_curve.map((v,i) => ({time:i, value:v}));
+    btSeries.setData(data);
+    btChart.timeScale().fitContent();
+    document.getElementById('btEqBadge').textContent = rupees(d.equity_curve[d.equity_curve.length-1]);
+  }
+
+  // Strategy breakdown
+  const sb = d.strategy_breakdown || {};
+  let sbHtml = '<div class="strat-breakdown-row" style="background:var(--bg-panel);"><span>Strategy</span><span></span><span style="text-align:right;">Trades</span><span style="text-align:right;">Win%</span><span style="text-align:right;">P&L</span></div>';
+  Object.entries(sb).forEach(([name, s]) => {
+    sbHtml += `<div class="strat-breakdown-row">
+      <span class="strat-breakdown-name">${name}</span><span></span>
+      <span style="text-align:right;">${s.trades}</span>
+      <span style="text-align:right;" class="${s.win_rate>=50?'c-green':'c-red'}">${s.win_rate}%</span>
+      <span style="text-align:right;" class="${pnlClass(s.total_pnl)}">${fmtMoney(s.total_pnl)}</span>
+    </div>`;
+  });
+  document.getElementById('btStratBreakdown').innerHTML = sbHtml;
+
+  // Trade log
+  const trades = d.trade_history || [];
+  document.getElementById('btTradeCount').textContent = trades.length;
+  if (!trades.length) {
+    document.getElementById('btTradeLog').innerHTML = '<div class="empty-state" style="padding:20px;"><p>No trades. Position size is capped at a share of capital, so a small balance may not afford one share of these symbols. Try more capital, more days or other symbols.</p></div>';
+    return renderBacktestSummary(d);
+  }
+  let tHtml = trades.slice(-50).reverse().map(t => {
+    const pnl = t.pnl || 0;
+    const side = (t.side || '').toLowerCase() === 'short' ? 'short' : 'long';
+    const when = String(t.exit_time || t.entry_time || '').replace('T', ' ').slice(0, 16);
+    const cur = currencySymbol(t.symbol);
+    const prices = t.entry && t.exit ? `${cur}${fmtPrice(t.entry)} → ${cur}${fmtPrice(t.exit)}` : '';
+    return `<div class="trade-row" title="${escHtml(when)}">
+      <span class="trade-sym">${escHtml(t.symbol)}</span>
+      <span class="trade-side ${side}">${side.toUpperCase()}</span>
+      <span class="trade-info">${[escHtml(when.slice(5)), prices, escHtml((t.reason || '').replace(/_/g, ' '))].filter(Boolean).join(' · ')}</span>
+      <span class="trade-pnl ${pnlClass(pnl)}">${fmtMoney(pnl)}</span>
+      <span class="trade-strat">${escHtml(t.strategy || '')}</span>
+    </div>`;
+  }).join('');
+  document.getElementById('btTradeLog').innerHTML = tHtml;
+  renderBacktestSummary(d);
+}
+
+function renderBacktestSummary(d) {
+  document.getElementById('btSummaryCard').style.display = 'block';
+  document.getElementById('btSummary').innerHTML = `
+    <div style="font-family:var(--mono); font-size:10px; display:flex; flex-direction:column; gap:6px;">
+      <div style="display:flex; justify-content:space-between;"><span class="c-dim">Return</span><span class="${d.total_return_pct>=0?'c-green':'c-red'}">${fmtPct(d.total_return_pct)}</span></div>
+      <div style="display:flex; justify-content:space-between;"><span class="c-dim">Trades</span><span>${d.total_trades}</span></div>
+      <div style="display:flex; justify-content:space-between;"><span class="c-dim">Win Rate</span><span>${(d.win_rate_pct||0).toFixed(1)}%</span></div>
+      <div style="display:flex; justify-content:space-between;"><span class="c-dim">Compound</span><span>${d.compound_level||0}x</span></div>
+      <div style="display:flex; justify-content:space-between;"><span class="c-dim">Data</span><span class="${d.data_source==='synthetic'?'c-amber':''}">${d.data_source==='synthetic'?'Synthetic':'Yahoo Finance'}</span></div>
+    </div>
+  `;
+}
+
+async function runMonteCarlo() {
+  const btn = document.getElementById('mcRunBtn');
+  btn.disabled = true;
+  btn.textContent = 'Simulating...';
+
+  const data = await fetchJSON('/api/backtest/monte-carlo', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({
+      capital: parseFloat(document.getElementById('btCapital').value),
+      simulations: parseInt(document.getElementById('mcSims').value),
+    })
+  });
+
+  btn.disabled = false;
+  btn.textContent = 'Run Monte Carlo';
+
+  if (!data || data.error || data._httpError) {
+    showToast(data?.error || 'Monte Carlo failed. Run a backtest first.', true);
+    return;
+  }
+
+  document.getElementById('mcResults').style.display = 'block';
+  renderMonteCarlo(data);
+}
+
+function renderMonteCarlo(d) {
+  const source = d.source === 'paper' ? ' paper trades (no backtest run yet)' : ' backtest trades';
+  document.getElementById('mcSimCount').textContent = d.num_simulations + ' sims × ' + d.num_trades_per_sim + source;
+
+  // Stats
+  const stats = [
+    {label:'Expected Return', value:fmtPct(d.expected_return_pct), cls:d.expected_return_pct>=0?'c-green':'c-red'},
+    {label:'Prob. of Profit', value:d.prob_profit_pct+'%', cls:d.prob_profit_pct>=60?'c-green':d.prob_profit_pct>=50?'c-amber':'c-red'},
+    {label:'Risk of Ruin', value:d.risk_of_ruin_pct+'%', cls:d.risk_of_ruin_pct<10?'c-green':'c-red', tip:'Runs that were ever down by half, even if they recovered'},
+    {label:'Median Return', value:fmtPct(d.median_return), cls:d.median_return>=0?'c-green':'c-red'},
+    {label:'Prob. 2x Capital', value:d.prob_double_pct+'%', cls:'c-blue'},
+    {label:'Return ÷ Spread', value:d.return_to_spread.toFixed(2), cls:d.return_to_spread>=1?'c-green':d.return_to_spread>=0?'c-amber':'c-red', tip:'Average result divided by how widely the runs differ'},
+    {label:'Best Case', value:fmtPct(d.best_case), cls:'c-green'},
+    {label:'Worst Case', value:fmtPct(d.worst_case), cls:'c-red'},
+    {label:'Mean Max DD', value:d.mean_max_drawdown+'%', cls:'c-red'},
+  ];
+  document.getElementById('mcStats').innerHTML = stats.map(s =>
+    `<div class="mc-stat"${s.tip ? ` title="${s.tip}"` : ''}><div class="mc-stat-label">${s.label}</div><div class="mc-stat-value ${s.cls}">${s.value}</div></div>`
+  ).join('');
+
+  // Percentiles
+  const pcts = d.return_percentiles || {};
+  const capPcts = d.capital_percentiles || {};
+  const maxVal = Math.max(...Object.values(pcts).map(Math.abs), 1);
+  let pHtml = '';
+  ['5','10','25','50','75','90','95'].forEach(p => {
+    const v = pcts[p] || 0;
+    const width = Math.min(Math.abs(v) / maxVal * 100, 100);
+    const capV = capPcts[p] || 0;
+    const tone = v >= 0 ? 'var(--green-light)' : 'var(--red)';
+    pHtml += `<div class="percentile-bar">
+      <span class="percentile-label">P${p}</span>
+      <div class="percentile-track"><div class="percentile-fill" style="width:${width}%; background:${tone};"></div></div>
+      <span class="percentile-val" style="color:${tone}">${fmtPct(v)}</span>
+      <span class="percentile-val c-dim">${rupees(capV)}</span>
+    </div>`;
+  });
+  document.getElementById('mcPercentiles').innerHTML = pHtml;
+
+  // Equity curves canvas
+  const canvas = document.getElementById('mcCurvesCanvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.offsetWidth * 2;
+  canvas.height = canvas.offsetHeight * 2;
+  ctx.scale(2, 2);
+  const w = canvas.offsetWidth;
+  const h = canvas.offsetHeight;
+  ctx.clearRect(0, 0, w, h);
+
+  const curves = d.equity_curves || [];
+  if (curves.length) {
+    const allVals = [...curves, d.worst_curve, [d.initial_capital]].flat();
+    const minV = Math.min(...allVals);
+    const maxV = Math.max(...allVals);
+    const range = maxV - minV || 1;
+    const draw = (curve, color, width, dash = []) => {
+      ctx.beginPath();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.setLineDash(dash);
+      curve.forEach((v, i) => ctx.lineTo(i / (curve.length - 1) * w, h - ((v - minV) / range) * (h - 10) - 5));
+      ctx.stroke();
+    };
+    curves.forEach(curve => draw(curve, 'rgba(46,125,80,0.12)', 0.6));
+    draw([d.initial_capital, d.initial_capital], '#E8A317', 1, [4, 4]);
+    draw(d.median_curve, '#3DA06A', 2);
+    draw(d.worst_curve, '#DC3545', 1, [3, 3]);
+    ctx.setLineDash([]);
+  }
+
+  // Walk-forward
+  if (d.walk_forward && !d.walk_forward.error) {
+    const wf = d.walk_forward;
+    document.getElementById('wfCard').style.display = 'block';
+    document.getElementById('wfBadge').textContent = wf.robust ? 'ROBUST' : 'WEAK';
+    document.getElementById('wfBadge').className = 'card-badge ' + (wf.robust ? 'tag-green' : 'tag-red');
+
+    let wfHtml = `<p style="font-size:10px; color:var(--text-dim); margin-bottom:8px;">Median consistency (out-of-sample vs in-sample profit per trade): <strong class="${wf.avg_consistency_pct>50?'c-green':'c-red'}">${wf.avg_consistency_pct}%</strong></p>`;
+    wfHtml += '<table class="data-table"><thead><tr><th>Fold</th><th>In-Sample</th><th>Out-Sample</th><th>IS P&L</th><th>OS P&L</th><th>Consistency</th></tr></thead><tbody>';
+    (wf.folds||[]).forEach(f => {
+      wfHtml += `<tr>
+        <td>#${f.fold}</td>
+        <td>${f.in_sample_trades} trades</td>
+        <td>${f.out_sample_trades} trades</td>
+        <td class="${pnlClass(f.in_sample_pnl)}">${fmtMoney(f.in_sample_pnl)}</td>
+        <td class="${pnlClass(f.out_sample_pnl)}">${fmtMoney(f.out_sample_pnl)}</td>
+        <td class="${f.consistency>50?'c-green':'c-red'}">${f.consistency}%</td>
+      </tr>`;
+    });
+    wfHtml += '</tbody></table>';
+    document.getElementById('wfBody').innerHTML = wfHtml;
+  }
+}
+</script>
+{% endblock %}

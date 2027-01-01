@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Dhan Connection | Jakhade Trading Console{% endblock %}
+{% block page_title %}Broker Connection{% endblock %}
+{% block extra_styles %}
+<style>
+.broker-page {max-width:1000px;margin:0 auto;line-height:1.5;}
+.broker-page * {letter-spacing:0;}
+.broker-page h2 {font:600 22px var(--sans);margin-bottom:8px;}
+.broker-page h3 {font:600 15px var(--sans);margin-bottom:14px;}
+.broker-page p,.broker-page dt {color:#a4acb8;}
+.broker-band {padding:24px 0;border-bottom:1px solid var(--border-hi);}
+.broker-layout {display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:44px;}
+.broker-page label {display:block;color:#b5bdc9;margin-bottom:6px;font-size:12px;}
+.broker-page input {display:block;width:100%;min-width:0;padding:11px;border:1px solid #39404b;border-radius:4px;background:var(--bg-input);color:var(--text-bright);font:14px var(--mono);margin-bottom:18px;}
+.broker-page button {cursor:pointer;padding:10px 14px;min-height:40px;border:1px solid #44576a;border-radius:4px;background:#172a3a;color:#e7f0f7;font:500 13px var(--sans);}
+.broker-page button:disabled {opacity:.45;cursor:default;}
+.broker-page :focus-visible {outline:2px solid #80c5ff;outline-offset:3px;}
+.broker-actions {display:flex;gap:10px;flex-wrap:wrap;}
+.broker-account {display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+.broker-account dd {font:13px var(--mono);margin-top:5px;overflow-wrap:anywhere;}
+.broker-state {display:inline-flex;align-items:center;gap:8px;font-size:12px;color:#a4acb8;}
+.broker-state::before {content:'';width:7px;height:7px;border-radius:50%;background:#8493a3;}
+.broker-state[data-connected="true"]::before {background:#70d6a0;}
+.broker-notice {margin-top:12px;min-height:24px;color:#8bc5ff !important;overflow-wrap:anywhere;}
+.broker-notice[data-error="true"] {color:#ff8491 !important;}
+.broker-live {display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;}
+.broker-live strong {color:#efbd64;font:500 13px var(--mono);}
+@media(max-width:720px) {.broker-layout {grid-template-columns:1fr;gap:0;}.broker-account {grid-template-columns:1fr 1fr;}.broker-page h2 {font-size:20px;}}
+</style>
+{% endblock %}
+{% block content %}
+<div class="broker-page">
+  <section class="broker-band"><h2>Dhan</h2><span id="broker-state" class="broker-state">Checking saved connection...</span></section>
+  <div class="broker-layout">
+    <section class="broker-band">
+      <h3>Account credentials</h3>
+      <form id="broker-form" autocomplete="off">
+        <label for="broker-id">Dhan client ID</label><input id="broker-id" name="client_id" inputmode="numeric" pattern="[0-9]{5,20}" maxlength="20" required autocomplete="off">
+        <label for="broker-token">Access token</label><input id="broker-token" name="access_token" type="password" minlength="16" maxlength="8192" required autocomplete="new-password">
+        <div class="broker-actions"><button type="submit" id="broker-save">Test &amp; save connection</button><button type="button" id="broker-test">Test only</button></div>
+      </form>
+      <p style="margin-top:16px"><a href="https://web.dhan.co/" target="_blank" rel="noopener noreferrer">Open Dhan Web</a> &nbsp; <a href="https://dhanhq.co/docs/v2/authentication/" target="_blank" rel="noopener noreferrer">Token setup</a> &nbsp; <a href="/control-room">Execution control room</a></p>
+      <p id="broker-message" class="broker-notice" role="status" aria-live="polite"></p>
+    </section>
+    <section class="broker-band">
+      <h3>Saved account</h3>
+      <dl class="broker-account"><div><dt>Client ID</dt><dd id="broker-saved-id">Not connected</dd></div><div><dt>Token validity (Dhan)</dt><dd id="broker-validity">--</dd></div><div><dt>Active segments</dt><dd id="broker-segments">--</dd></div><div><dt>Data subscription</dt><dd id="broker-data">--</dd></div><div><dt>Last successful check</dt><dd id="broker-checked">--</dd></div><div><dt>Engine</dt><dd id="broker-engine">--</dd></div></dl>
+      <div class="broker-actions" style="margin-top:22px"><button type="button" id="broker-retest" disabled>Retest saved account</button><button type="button" id="broker-remove" disabled>Remove connection</button></div>
+    </section>
+  </div>
+  <section class="broker-band broker-live"><div><h3>Real-order activation</h3><p>Broker fill tracking and position reconciliation are pending.</p></div><strong>Unavailable in this dashboard</strong></section>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+(() => {
+  const el = name => document.getElementById('broker-' + name);
+  let busy = false, configured = false, live = false;
+  const message = (text, error=false) => {el('message').textContent=text;el('message').dataset.error=String(error);};
+  async function api(path, method='GET', body) {
+    const response=await fetch(path,{method,headers:{'Content-Type':'application/json','X-CSRF-Token':CSRF_TOKEN},...(body===undefined?{}:{body:JSON.stringify(body)})});
+    const data=await response.json();if(!response.ok)throw new Error(data.error || 'Connection request failed.');return data;
+  }
+  function buttons() {document.querySelectorAll('.broker-page button,.broker-page input').forEach(b=>b.disabled=busy);el('retest').disabled=busy||!configured;el('remove').disabled=busy||!configured||live;el('save').disabled=busy||live;}
+  function profile(data, checked) {el('validity').textContent=data.tokenValidity||'--';el('segments').textContent=data.activeSegment||'--';el('data').textContent=data.dataPlan||'--';el('checked').textContent=checked?new Date(checked).toLocaleString():'--';}
+  async function load() {
+    const data=await api('/api/broker/dhan');configured=data.configured;live=data.engine.mode==='live';
+    el('state').textContent=configured?'Credentials saved · retest to check current access':'Not connected';el('state').dataset.connected='false';
+    el('saved-id').textContent=data.client_id||'Not connected';profile(data.profile,data.checked_at);
+    el('engine').textContent=`${data.engine.mode.toUpperCase()} · ${data.engine.running?'running':'stopped'}`;buttons();
+  }
+  async function action(fn) {if(busy)return;busy=true;buttons();message('Checking connection...');try{await fn();}catch(error){message(error.message,true);el('state').dataset.connected='false';el('state').textContent='Connection not verified';}finally{busy=false;buttons();}}
+  function credentials() {return {client_id:el('id').value.trim(),access_token:el('token').value.trim()};}
+  el('form').onsubmit=event=>{event.preventDefault();action(async()=>{await api('/api/broker/dhan','POST',credentials());el('token').value='';await load();el('state').textContent='Connection verified';el('state').dataset.connected='true';message('Dhan connection saved. Trading mode is unchanged.');});};
+  el('test').onclick=()=>{if(!el('form').reportValidity())return;action(async()=>{await api('/api/broker/dhan/test','POST',credentials());message('Credentials verified. Not saved.');});};
+  el('retest').onclick=()=>action(async()=>{const data=await api('/api/broker/dhan/test','POST',{use_saved:true});profile(data.profile,data.checked_at);el('state').textContent='Connection verified';el('state').dataset.connected='true';message('Saved account verified.');});
+  el('remove').onclick=()=>action(async()=>{await api('/api/broker/dhan','DELETE');el('token').value='';el('id').value='';await load();message('Saved connection removed.');});
+  load().catch(error=>{el('state').textContent='Connection unavailable';message(error.message,true);});
+})();
+</script>
+{% endblock %}

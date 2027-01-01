@@ -1,0 +1,15 @@
+Jakhade Trading Console
+Copyright (C) 2026 Sushant Jakhade
+Licensed under the GNU Affero General Public License v3.0 (see LICENSE).
+
+Third-party work
+
+- TradingView Lightweight Charts(TM), Copyright (c) TradingView, Inc.
+  https://www.tradingview.com/  Apache License 2.0. Loaded from unpkg.com.
+- The AI Trading Desk's roles and their order are modelled on TradingAgents by
+  Tauric Research, https://github.com/TauricResearch/TradingAgents
+  Apache License 2.0. The implementation here is separate.
+
+TradingView is a trademark of TradingView, Inc. This project is not affiliated
+with TradingView, Yahoo, Dhan, NSE or Anthropic. Market data belongs to its
+providers and is subject to their terms.

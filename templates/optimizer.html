@@ -1,0 +1,622 @@
+{% extends "base.html" %}
+{% block title %}Jakhade Trading Console — Optimizer{% endblock %}
+{% block page_title %}Portfolio Optimizer{% endblock %}
+
+{% block extra_styles %}
+<style>
+/* ── Optimizer Page Styles ── */
+.opt-config {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  gap: 12px;
+  align-items: end;
+}
+.opt-field label {
+  display: block;
+  font-family: var(--mono);
+  font-size: 8px;
+  color: var(--text-dim);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+.opt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+  min-height: 30px;
+}
+.opt-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  font-family: var(--mono);
+  font-size: 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  border: 1px solid var(--green);
+  color: var(--green-light);
+  background: var(--green-glow);
+  transition: all 0.15s;
+}
+.opt-chip.deselected {
+  border-color: var(--border-hi);
+  color: var(--text-dim);
+  background: transparent;
+}
+.opt-chip .chip-x {
+  font-size: 12px;
+  margin-left: 2px;
+  opacity: 0.5;
+  cursor: pointer;
+}
+.opt-chip .chip-x:hover { opacity: 1; color: var(--red); }
+
+.risk-radios {
+  display: flex;
+  gap: 0;
+}
+.risk-radios label {
+  padding: 7px 14px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.5px;
+  border: 1px solid var(--border-hi);
+  cursor: pointer;
+  color: var(--text-dim);
+  transition: all 0.15s;
+  text-transform: uppercase;
+}
+.risk-radios label:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+.risk-radios label:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+.risk-radios label:not(:first-child) { border-left: none; }
+.risk-radios input { display: none; }
+.risk-radios input:checked + span {
+  color: var(--green-light);
+}
+.risk-radios label:has(input:checked) {
+  background: var(--green-glow);
+  border-color: var(--green);
+  color: var(--green-light);
+}
+
+/* Scatter plot */
+.frontier-canvas-wrap {
+  position: relative;
+  background: var(--bg-panel);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  padding: 12px;
+}
+.frontier-canvas-wrap canvas { width: 100%; }
+
+/* Portfolio cards */
+.port-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.port-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.port-card-header {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.port-card-title {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+.port-card-body { padding: 12px; }
+
+.port-metric {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0;
+  font-family: var(--mono);
+  font-size: 11px;
+  border-bottom: 1px solid var(--border);
+}
+.port-metric:last-child { border-bottom: none; }
+.port-metric-label { color: var(--text-dim); }
+.port-metric-value { font-weight: 600; }
+
+.port-alloc-table {
+  width: 100%;
+  margin-top: 8px;
+}
+.port-alloc-table th {
+  text-align: left;
+  font-size: 8px;
+  color: var(--text-dim);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--mono);
+  font-weight: 500;
+}
+.port-alloc-table td {
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Donut charts */
+.donut-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.donut-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.donut-wrap canvas { width: 160px; height: 160px; }
+.donut-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--text-dim);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+
+/* Diversification badge */
+.div-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  font-family: var(--mono);
+}
+.div-score {
+  font-size: 28px;
+  font-weight: 700;
+}
+.div-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.div-rating {
+  font-size: 11px;
+  letter-spacing: 1px;
+  font-weight: 600;
+}
+.div-suggestions {
+  font-size: 9px;
+  color: var(--text-dim);
+  max-width: 260px;
+}
+
+.opt-loading {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.opt-loading.show { display: inline-flex; }
+
+@media (max-width: 1100px) {
+  .opt-config { grid-template-columns: 1fr; }
+  .port-cards { grid-template-columns: 1fr; }
+  .donut-row { grid-template-columns: 1fr; }
+}
+.opt-note { font-size:12px; color:var(--text-dim); line-height:1.6; margin:0 0 14px; max-width:900px; }
+.opt-dot { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:7px; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- CONFIG PANEL -->
+<div class="card mb-md">
+  <div class="card-header">
+    <span class="card-title">Configuration</span>
+  </div>
+  <div class="card-body">
+    <div style="display:grid; grid-template-columns:1fr 200px 1fr auto; gap:16px; align-items:end;">
+      <!-- Symbol search + chips -->
+      <div class="opt-field">
+        <label>Symbols</label>
+        <div class="sym-autocomplete" style="margin-bottom:4px;">
+          <input class="input" id="optSymInput" placeholder="Search symbol..." autocomplete="off">
+          <div class="sym-dropdown" id="optSymDropdown"></div>
+        </div>
+        <div class="opt-chips" id="optChips">
+          <span class="opt-chip" data-sym="RELIANCE">RELIANCE <span class="chip-x" onclick="removeChip(this)">&times;</span></span>
+          <span class="opt-chip" data-sym="SBIN">SBIN <span class="chip-x" onclick="removeChip(this)">&times;</span></span>
+          <span class="opt-chip" data-sym="TCS">TCS <span class="chip-x" onclick="removeChip(this)">&times;</span></span>
+          <span class="opt-chip" data-sym="HDFCBANK">HDFCBANK <span class="chip-x" onclick="removeChip(this)">&times;</span></span>
+          <span class="opt-chip" data-sym="INFY">INFY <span class="chip-x" onclick="removeChip(this)">&times;</span></span>
+        </div>
+      </div>
+
+      <!-- Capital -->
+      <div class="opt-field">
+        <label>Capital (INR)</label>
+        <input class="input" id="optCapital" type="number" value="100000" min="1000" step="1000">
+      </div>
+
+      <!-- Risk Tolerance -->
+      <div class="opt-field">
+        <label>Risk Tolerance</label>
+        <div class="risk-radios">
+          <label><input type="radio" name="riskTol" value="conservative"><span>Conservative</span></label>
+          <label><input type="radio" name="riskTol" value="balanced" checked><span>Balanced</span></label>
+          <label><input type="radio" name="riskTol" value="aggressive"><span>Aggressive</span></label>
+        </div>
+      </div>
+
+      <!-- Optimize button -->
+      <div>
+        <button class="btn btn-primary" id="btnOptimize" onclick="runOptimizer()">Optimize</button>
+        <span class="opt-loading" id="optLoading"><span class="spinner"></span> Analyzing...</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- EFFICIENT FRONTIER CHART -->
+<div class="grid-2 mb-md" id="resultsArea" style="display:none;">
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Efficient Frontier</span>
+      <span class="card-badge" id="frontierCount">--</span>
+    </div>
+    <div class="card-body frontier-canvas-wrap">
+      <canvas id="frontierCanvas" width="600" height="400"></canvas>
+    </div>
+  </div>
+
+  <!-- Diversification + summary -->
+  <div style="display:flex; flex-direction:column; gap:12px;">
+    <div class="card" style="flex:1;">
+      <div class="card-header">
+        <span class="card-title">Diversification Score</span>
+      </div>
+      <div class="card-body" style="display:flex; align-items:center; justify-content:center; min-height:100px;">
+        <div class="div-badge" id="divBadge">
+          <span class="div-score c-dim" id="divScore">--</span>
+          <div class="div-info">
+            <span class="div-rating" id="divRating">--</span>
+            <span class="div-suggestions" id="divSuggestions"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card" style="flex:1;">
+      <div class="card-header"><span class="card-title">Summary</span></div>
+      <div class="card-body">
+        <div class="port-metric"><span class="port-metric-label">Total Invested</span><span class="port-metric-value" id="sumInvested">--</span></div>
+        <div class="port-metric"><span class="port-metric-label">Cash Remaining</span><span class="port-metric-value" id="sumCash">--</span></div>
+        <div class="port-metric"><span class="port-metric-label">Assets</span><span class="port-metric-value" id="sumAssets">--</span></div>
+        <div class="port-metric"><span class="port-metric-label">Recommended</span><span class="port-metric-value c-green" id="sumRecommended">--</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PORTFOLIO CARDS -->
+<div class="port-cards mb-md" id="portCards" style="display:none;">
+  <div class="port-card" id="cardMinRisk">
+    <div class="port-card-header">
+      <span class="port-card-title c-blue">Min Risk</span>
+      <span class="tag tag-blue">CONSERVATIVE</span>
+    </div>
+    <div class="port-card-body" id="cardMinRiskBody"></div>
+  </div>
+  <div class="port-card" id="cardMaxSharpe">
+    <div class="port-card-header">
+      <span class="port-card-title c-green">Max Sharpe</span>
+      <span class="tag tag-green">AGGRESSIVE</span>
+    </div>
+    <div class="port-card-body" id="cardMaxSharpeBody"></div>
+  </div>
+  <div class="port-card" id="cardRecommended">
+    <div class="port-card-header">
+      <span class="port-card-title c-amber">Recommended</span>
+      <span class="tag tag-amber" id="recTag">BALANCED</span>
+    </div>
+    <div class="port-card-body" id="cardRecommendedBody"></div>
+  </div>
+</div>
+
+<p id="optNote" class="opt-note"></p>
+
+<!-- DONUT CHARTS -->
+<div class="donut-row mb-md" id="donutRow" style="display:none;">
+  <div class="donut-wrap">
+    <span class="donut-label">Min Risk</span>
+    <canvas id="donutMinRisk" width="160" height="160"></canvas>
+  </div>
+  <div class="donut-wrap">
+    <span class="donut-label">Max Sharpe</span>
+    <canvas id="donutMaxSharpe" width="160" height="160"></canvas>
+  </div>
+  <div class="donut-wrap">
+    <span class="donut-label">Recommended</span>
+    <canvas id="donutRecommended" width="160" height="160"></canvas>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+/* ═══════════════════════════════════════════════════════════
+   Portfolio Optimizer — Frontend Logic
+═══════════════════════════════════════════════════════════ */
+
+const COLORS = ['#2E7D50','#4A90D9','#E8A317','#DC3545','#8B5CF6','#50C878','#F5F0E8','#3DA06A','#FF6B6B','#45B7D1','#B0A090','#C77DFF','#7A8B99','#D98E73','#6C757D'];
+const colorOf = (symbols, sym) => COLORS[symbols.indexOf(sym) % COLORS.length];   // a stock keeps its colour in all three
+
+// ── Symbol chips ──
+function getSelectedSymbols() {
+  const chips = document.querySelectorAll('#optChips .opt-chip:not(.deselected)');
+  return Array.from(chips).map(c => c.dataset.sym);
+}
+
+function addChip(sym) {
+  sym = sym.toUpperCase().trim();
+  if (!sym) return;
+  const existing = document.querySelector(`#optChips .opt-chip[data-sym="${sym}"]`);
+  if (existing) {
+    existing.classList.remove('deselected');
+    return;
+  }
+  const chip = document.createElement('span');
+  chip.className = 'opt-chip';
+  chip.dataset.sym = sym;
+  chip.innerHTML = `${sym} <span class="chip-x" onclick="removeChip(this)">&times;</span>`;
+  document.getElementById('optChips').appendChild(chip);
+}
+
+function removeChip(el) {
+  el.closest('.opt-chip').remove();
+}
+
+// Toggle chip on click (not the X)
+document.getElementById('optChips').addEventListener('click', (e) => {
+  const chip = e.target.closest('.opt-chip');
+  if (!chip || e.target.classList.contains('chip-x')) return;
+  chip.classList.toggle('deselected');
+});
+
+// Autocomplete
+initSymbolAutocomplete('optSymInput', 'optSymDropdown', (sym) => addChip(sym));
+
+// ── Run Optimizer ──
+async function runOptimizer() {
+  const symbols = getSelectedSymbols();
+  if (symbols.length < 2) {
+    showToast('Select at least 2 symbols', true);
+    return;
+  }
+  const capital = parseFloat(document.getElementById('optCapital').value) || 100000;
+  const riskTol = document.querySelector('input[name="riskTol"]:checked').value;
+
+  document.getElementById('btnOptimize').disabled = true;
+  document.getElementById('optLoading').classList.add('show');
+
+  const data = await fetchJSON('/api/optimizer/run', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({symbols, capital, risk_tolerance: riskTol}),
+  });
+
+  document.getElementById('btnOptimize').disabled = false;
+  document.getElementById('optLoading').classList.remove('show');
+
+  if (!data || data.error) {
+    showToast(data ? data.error : 'The optimizer did not answer', true);
+    return;
+  }
+
+  renderResults(data, riskTol);
+}
+
+// ── Render all results ──
+function renderResults(d, riskTol) {
+  document.getElementById('resultsArea').style.display = '';
+  document.getElementById('portCards').style.display = '';
+  document.getElementById('donutRow').style.display = '';
+
+  renderFrontier(d);
+  renderPortCard('cardMinRiskBody', d.min_variance, d.symbols);
+  renderPortCard('cardMaxSharpeBody', d.max_sharpe, d.symbols);
+  renderPortCard('cardRecommendedBody', d.recommended, d.symbols, d.allocation.allocations);
+
+  // Rec tag
+  const tagMap = {conservative:'CONSERVATIVE', balanced:'BALANCED', aggressive:'AGGRESSIVE'};
+  document.getElementById('recTag').textContent = tagMap[riskTol] || 'BALANCED';
+
+  renderDonut('donutMinRisk', d.min_variance.weights, d.symbols);
+  renderDonut('donutMaxSharpe', d.max_sharpe.weights, d.symbols);
+  renderDonut('donutRecommended', d.recommended.weights, d.symbols);
+
+  // Diversification
+  const div = d.diversification;
+  const scoreEl = document.getElementById('divScore');
+  scoreEl.textContent = Math.round(div.score);
+  scoreEl.className = 'div-score ' + (div.score >= 70 ? 'c-green' : div.score >= 40 ? 'c-amber' : 'c-red');
+  document.getElementById('divRating').textContent = div.rating;
+  document.getElementById('divRating').className = 'div-rating ' + (div.score >= 70 ? 'c-green' : div.score >= 40 ? 'c-amber' : 'c-red');
+  document.getElementById('divSuggestions').textContent = div.suggestions.join('. ');
+
+  // Summary
+  const alloc = d.allocation;
+  document.getElementById('sumInvested').textContent = rupees(alloc.total_invested);
+  document.getElementById('sumCash').textContent = rupees(alloc.cash_remaining);
+  document.getElementById('sumAssets').textContent = d.symbols.length;
+  document.getElementById('sumRecommended').textContent = {min_variance: 'Min risk', balanced: 'Halfway', max_sharpe: 'Max Sharpe'}[d.choice];
+  document.getElementById('frontierCount').textContent = d.start + ' to ' + d.end;
+  document.getElementById('optNote').textContent = 'These are the best mixes of the past, not a forecast: returns are what each mix made per year between those dates. '
+    + 'Risk tends to carry over from one year to the next far more than return does.'
+    + (d.missing.length ? ' No prices for ' + d.missing.join(', ') + ', so left out.' : '');
+}
+
+// ── Scatter plot: Efficient Frontier ──
+function renderFrontier(d) {
+  const canvas = document.getElementById('frontierCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const pad = {top:20, right:20, bottom:40, left:55};
+
+  ctx.clearRect(0, 0, W, H);
+
+  const pts = d.portfolios || [], every = [...pts, ...d.frontier_points];
+  if (!pts.length) return;
+
+  const vols = every.map(p => p.volatility);
+  const rets = every.map(p => p.return);
+
+  const minV = Math.min(...vols) - (Math.max(...vols) - Math.min(...vols)) * 0.2, maxV = Math.max(...vols) * 1.05;
+  const minR = Math.min(...rets) * (Math.min(...rets) < 0 ? 1.2 : 0.8);
+  const maxR = Math.max(...rets) + (Math.max(...rets) - Math.min(...rets)) * 0.08;
+
+  function xMap(v) { return pad.left + (v - minV) / (maxV - minV) * (W - pad.left - pad.right); }
+  function yMap(r) { return H - pad.bottom - (r - minR) / (maxR - minR) * (H - pad.top - pad.bottom); }
+
+  // Grid lines
+  ctx.strokeStyle = '#1a1a22';
+  ctx.lineWidth = 0.5;
+  for (let i = 0; i <= 5; i++) {
+    const y = pad.top + i * (H - pad.top - pad.bottom) / 5;
+    ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke();
+    const v = maxR - i * (maxR - minR) / 5;
+    ctx.fillStyle = '#8a8a97'; ctx.font = '9px JetBrains Mono'; ctx.textAlign = 'right';
+    ctx.fillText(v.toFixed(1) + '%', pad.left - 6, y + 3);
+  }
+  for (let i = 0; i <= 5; i++) {
+    const x = pad.left + i * (W - pad.left - pad.right) / 5;
+    ctx.beginPath(); ctx.moveTo(x, pad.top); ctx.lineTo(x, H - pad.bottom); ctx.stroke();
+    const v = minV + i * (maxV - minV) / 5;
+    ctx.fillStyle = '#8a8a97'; ctx.textAlign = 'center';
+    ctx.fillText(v.toFixed(1) + '%', x, H - pad.bottom + 14);
+  }
+
+  // Axis labels
+  ctx.fillStyle = '#8a8a97'; ctx.font = '10px JetBrains Mono';
+  ctx.textAlign = 'center';
+  ctx.fillText('Volatility %', W / 2, H - 4);
+  ctx.save();
+  ctx.translate(12, H / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText('Return %', 0, 0);
+  ctx.restore();
+
+  // Random mixes, to show how far the best ones are from an ordinary one
+  ctx.fillStyle = 'rgba(138,138,151,0.35)';
+  pts.forEach(p => { ctx.beginPath(); ctx.arc(xMap(p.volatility), yMap(p.return), 1.8, 0, Math.PI * 2); ctx.fill(); });
+
+  // Frontier curve
+  const fp = d.frontier_points || [];
+  if (fp.length > 2) {
+    ctx.beginPath();
+    ctx.strokeStyle = '#F5F0E8';
+    ctx.lineWidth = 1.5;
+    fp.sort((a, b) => a.volatility - b.volatility);
+    ctx.moveTo(xMap(fp[0].volatility), yMap(fp[0].return));
+    for (let i = 1; i < fp.length; i++) {
+      ctx.lineTo(xMap(fp[i].volatility), yMap(fp[i].return));
+    }
+    ctx.stroke();
+  }
+
+  // Min variance (blue dot)
+  const mv = d.min_variance;
+  ctx.beginPath();
+  ctx.arc(xMap(mv.volatility), yMap(mv.return), 6, 0, Math.PI * 2);
+  ctx.fillStyle = '#4A90D9';
+  ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = '#d4d4d8'; ctx.font = 'bold 10px JetBrains Mono'; ctx.textAlign = 'right';
+  ctx.fillText('Min risk', xMap(mv.volatility) - 10, yMap(mv.return) + 3);
+
+  // Max sharpe (green dot)
+  const ms = d.max_sharpe;
+  ctx.beginPath();
+  ctx.arc(xMap(ms.volatility), yMap(ms.return), 6, 0, Math.PI * 2);
+  ctx.fillStyle = '#2E7D50';
+  ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = '#d4d4d8';
+  ctx.fillText('Max Sharpe', xMap(ms.volatility) - 10, yMap(ms.return) - 6);
+}
+
+// ── Portfolio card ──
+function renderPortCard(containerId, portfolio, symbols, bought) {
+  const el = document.getElementById(containerId);
+  const weights = portfolio.weights || {};
+
+  let html = `
+    <div class="port-metric"><span class="port-metric-label">Past return a year</span><span class="port-metric-value ${pnlClass(portfolio.return)}">${fmtPct(portfolio.return)}</span></div>
+    <div class="port-metric"><span class="port-metric-label">Volatility</span><span class="port-metric-value c-cream">${portfolio.volatility.toFixed(2)}%</span></div>
+    <div class="port-metric"><span class="port-metric-label">Sharpe</span><span class="port-metric-value c-cream">${portfolio.sharpe.toFixed(2)}</span></div>
+    <table class="port-alloc-table">
+      <tr><th>Symbol</th><th>Weight</th>${bought ? '<th>Shares</th><th>Amount</th>' : ''}</tr>
+  `;
+
+  // Sort by weight desc
+  const entries = Object.entries(weights).sort((a, b) => b[1] - a[1]);
+  entries.forEach(([sym, w]) => {
+    const pct = (w * 100).toFixed(1), row = bought && bought.find(b => b.symbol === sym);
+    html += `<tr><td><i class="opt-dot" style="background:${colorOf(symbols, sym)}"></i>${escHtml(sym)}</td><td>${pct}%</td>${bought ? `<td>${row ? row.shares : 0}</td><td>${rupees(row ? row.amount : 0)}</td>` : ''}</tr>`;
+  });
+
+  html += '</table>';
+  el.innerHTML = html;
+}
+
+// ── Donut chart ──
+function renderDonut(canvasId, weights, symbols) {
+  const canvas = document.getElementById(canvasId);
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const cx = W / 2, cy = H / 2, R = 60, r = 36;
+
+  ctx.clearRect(0, 0, W, H);
+
+  const entries = Object.entries(weights).sort((a, b) => b[1] - a[1]);
+  let startAngle = -Math.PI / 2;
+
+  entries.forEach(([sym, w]) => {
+    const sliceAngle = w * Math.PI * 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, startAngle, startAngle + sliceAngle);
+    ctx.arc(cx, cy, r, startAngle + sliceAngle, startAngle, true);
+    ctx.closePath();
+    ctx.fillStyle = colorOf(symbols, sym);
+    ctx.fill();
+
+    startAngle += sliceAngle;
+  });
+
+  // Center hole
+  ctx.beginPath();
+  ctx.arc(cx, cy, r - 1, 0, Math.PI * 2);
+  ctx.fillStyle = '#0d0d11';
+  ctx.fill();
+}
+
+</script>
+{% endblock %}

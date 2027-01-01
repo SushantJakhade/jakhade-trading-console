@@ -1,0 +1,17 @@
+[run]
+source = .
+branch = true
+omit =
+    tests/*
+    test_*.py
+    tests.py
+    conftest.py
+    locustfile.py
+    .venv/*
+    venv/*
+
+[report]
+# Baseline measured 2026-10-13 at 68%. Raise it as coverage grows; never lower it.
+fail_under = 66
+skip_empty = true
+show_missing = false

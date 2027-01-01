@@ -1,0 +1,16 @@
+{
+  "name": "Jakhade Trading Console",
+  "short_name": "JTC",
+  "description": "Paper trading, research and backtesting console",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#060608",
+  "theme_color": "#060608",
+  "icons": [{"src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml"}],
+  "shortcuts": [
+    {"name": "SJ Algo", "url": "/sj"},
+    {"name": "Pro Chart", "url": "/chart"},
+    {"name": "Market Internals", "url": "/internals"},
+    {"name": "Calendar", "url": "/calendar"}
+  ]
+}

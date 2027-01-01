@@ -1,0 +1,46 @@
+# Keep secrets, runtime state and local tooling out of the image.
+# Runtime state belongs on the data volume (JTC_DATA_DIR=/app/data).
+
+.env
+.env.*
+!.env.example
+
+# Databases and state written at runtime
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+users.json
+*.json.lock
+engine.lock
+*.json.watching
+paper_state*.json
+portfolio_state.json
+scheduler_state.json
+sj_swing_state.json
+price_alerts.json
+custom_events.json
+trade_journal.json
+multiframe_results.json
+nse_stocks.json
+.earnings_cache.json*
+.dev_admin_password
+data/
+backups/
+logs/
+*.log
+.cache/
+
+# Tooling, caches and local folders
+.git/
+.github/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+.vscode/
+.idea/
+.DS_Store
+docs/

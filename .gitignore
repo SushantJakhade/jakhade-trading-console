@@ -1,0 +1,56 @@
+# Environment
+.env
+*.db
+*.db-wal
+*.db-shm
+
+# Data files
+users.json
+trade_journal.json
+portfolio_state.json
+paper_state*.json
+
+# Logs
+*.log
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Docker
+data/
+
+# Production state + backups
+backups/
+logs/
+scheduler_state.json
+sj_swing_state.json
+.cache/
+price_alerts.json
+custom_events.json
+multiframe_results.json
+trade_journal.json
+nse_stocks.json
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+locust_*.csv
+qa-reports/
+
+# IDE
+.vscode/
+.idea/
+
+# macOS
+.DS_Store
+.dev_admin_password
+*.json.lock
+engine.lock
+*.json.watching
+.earnings_cache.json*

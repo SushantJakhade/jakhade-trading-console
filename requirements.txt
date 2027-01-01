@@ -1,0 +1,12 @@
+flask>=3.0
+gunicorn>=21.2
+yfinance>=0.2
+numpy>=1.26
+pandas>=2.2
+python-dotenv>=1.0
+requests>=2.31
+cryptography>=44
+dhanhq>=2.0
+defusedxml>=0.7
+anthropic>=2.3
+google-genai>=2.34

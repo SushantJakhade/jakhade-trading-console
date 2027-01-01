@@ -1,0 +1,403 @@
+{% extends "base.html" %}
+{% set needs_charts = true %}
+{% block title %}Jakhade Trading Console — Equity Research{% endblock %}
+{% block page_title %}Equity Research{% endblock %}
+
+{% block extra_styles %}
+<style>
+.rs-bar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+.rs-search { width:280px; }
+.rs-recent { display:flex; gap:6px; flex-wrap:wrap; }
+.rs-chip { font:10px var(--mono); padding:4px 9px; border:1px solid var(--border-hi); border-radius:12px; color:var(--text-dim); cursor:pointer; background:var(--bg-card); }
+.rs-chip:hover { color:var(--text); border-color:var(--text-dim); }
+.rs-hero { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr); gap:12px; margin-bottom:12px; }
+.rs-name { font:26px var(--serif); color:var(--cream); line-height:1.1; }
+.rs-meta { font:10px var(--mono); color:var(--text-dim); margin-top:6px; letter-spacing:.5px; }
+.rs-price { display:flex; align-items:baseline; gap:12px; margin-top:14px; }
+.rs-price .px { font:600 30px var(--mono); color:var(--text-bright); }
+.rs-price .chg { font:600 13px var(--mono); }
+.rs-kv { display:flex; gap:18px; flex-wrap:wrap; margin-top:10px; font:10px var(--mono); color:var(--text-dim); }
+.rs-kv b { color:var(--text); font-weight:600; }
+.rs-range { margin-top:14px; }
+.rs-range-track { position:relative; height:6px; border-radius:3px; background:linear-gradient(90deg, rgba(220,53,69,.5), rgba(232,163,23,.45), rgba(46,125,80,.6)); }
+.rs-range-mark { position:absolute; top:-5px; width:3px; height:16px; background:var(--cream); border-radius:2px; transform:translateX(-1px); }
+.rs-range-dma { position:absolute; top:-3px; width:2px; height:12px; transform:translateX(-1px); }
+.rs-range-labels { display:flex; justify-content:space-between; font:9px var(--mono); color:var(--text-dim); margin-top:6px; }
+.rs-view { display:flex; align-items:center; gap:16px; }
+.rs-ring { position:relative; width:104px; height:104px; flex:0 0 auto; }
+.rs-ring svg { transform:rotate(-90deg); }
+.rs-ring .val { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; font:700 26px var(--mono); }
+.rs-ring .val small { font:8px var(--mono); color:var(--text-dim); letter-spacing:1.5px; font-weight:500; }
+.rs-label { font:9px var(--mono); color:var(--text-dim); letter-spacing:2px; text-transform:uppercase; }
+.rs-verdict { font:22px var(--serif); margin:4px 0; }
+.rs-sub { font:10px var(--mono); color:var(--text-dim); line-height:1.6; }
+.rs-dist { display:flex; height:8px; border-radius:4px; overflow:hidden; margin:10px 0 6px; background:var(--border); }
+.rs-dist span { height:100%; }
+.rs-grid2 { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); gap:12px; margin-bottom:12px; }
+.rs-grid3 { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:12px; margin-bottom:12px; }
+#rsChart { height:330px; }
+.rs-factor { padding:9px 14px; border-bottom:1px solid var(--border); cursor:pointer; }
+.rs-factor:hover { background:var(--bg-hover); }
+.rs-factor-head { display:flex; justify-content:space-between; align-items:center; font:10px var(--mono); letter-spacing:1px; text-transform:uppercase; color:var(--text); }
+.rs-factor-bar { height:5px; background:var(--border); border-radius:3px; margin-top:6px; overflow:hidden; }
+.rs-factor-bar span { display:block; height:100%; border-radius:3px; }
+.rs-drivers { display:none; margin-top:8px; }
+.rs-factor.open .rs-drivers { display:block; }
+.rs-driver { display:flex; justify-content:space-between; font:10px var(--mono); color:var(--text-dim); padding:2px 0; }
+.rs-points { padding:10px 14px; }
+.rs-point { display:flex; gap:8px; font-size:12px; line-height:1.55; color:var(--text); padding:6px 0; border-bottom:1px solid var(--border); }
+.rs-point:last-child { border-bottom:none; }
+.rs-point i { font-style:normal; flex:0 0 auto; }
+.rs-metrics { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:12px; margin-bottom:12px; }
+.rs-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:6px 14px; border-bottom:1px solid var(--border); font:11px var(--mono); }
+.rs-row:last-child { border-bottom:none; }
+.rs-row .k { color:var(--text-dim); display:flex; align-items:center; gap:7px; }
+.rs-row .v { color:var(--text-bright); font-weight:600; text-align:right; }
+.dot { width:6px; height:6px; border-radius:50%; background:var(--border-hi); flex:0 0 auto; }
+.dot.g { background:var(--green-light); } .dot.a { background:var(--amber); } .dot.r { background:var(--red); }
+.rs-svg text { font:9px var(--mono); fill:#8a8a97; }
+.rs-legend { display:flex; gap:14px; padding:0 14px 10px; font:9px var(--mono); color:var(--text-dim); }
+.rs-legend span::before { content:''; display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:5px; vertical-align:-1px; background:var(--c); }
+.rs-table-wrap { overflow-x:auto; }
+.rs-table td.sub, .rs-table tr.subject td { color:var(--green-light); font-weight:600; }
+.rs-table tr.median td { color:var(--amber); border-top:1px solid var(--border-hi); }
+.rs-table td, .rs-table th { white-space:nowrap; text-align:right; }
+.rs-table td:first-child, .rs-table th:first-child { text-align:left; }
+.rs-peer-input { display:flex; gap:8px; padding:10px 14px; border-bottom:1px solid var(--border); }
+.rs-summary { padding:14px; font-size:12px; line-height:1.7; color:var(--text); }
+.rs-note { font:10px var(--mono); color:var(--amber); padding:8px 14px; border-bottom:1px solid var(--border); }
+.rs-disclaimer { font:10px var(--mono); color:var(--text-muted); text-align:center; padding:14px 0 4px; }
+.rs-loading { display:flex; align-items:center; justify-content:center; gap:10px; padding:80px 0; font:11px var(--mono); color:var(--text-dim); }
+@media (max-width:1200px) { .rs-hero { grid-template-columns:1fr 1fr; } .rs-hero > :first-child { grid-column:1 / -1; } .rs-metrics { grid-template-columns:1fr 1fr; } }
+@media (max-width:900px) { .rs-hero, .rs-grid2, .rs-grid3, .rs-metrics { grid-template-columns:1fr; } .rs-search { width:100%; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="fade-in">
+  <div class="rs-bar">
+    <div class="sym-autocomplete rs-search">
+      <input id="rsSymbol" class="input" placeholder="Research a stock: RELIANCE, INFY, AAPL…" autocomplete="off" aria-label="Symbol">
+      <div class="sym-dropdown" id="rsSymDropdown"></div>
+    </div>
+    <div class="rs-recent" id="rsRecent"></div>
+    <a class="btn btn-sm" id="rsChartLink" href="/chart" style="margin-left:auto;">Open in Pro Chart →</a>
+  </div>
+  <div id="rsRoot"><div class="rs-loading"><span class="spinner"></span>Loading research…</div></div>
+  <div class="rs-disclaimer">Model-generated research from Yahoo Finance data, scored on published thresholds. Educational use only — not investment advice.</div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='ta.js') }}"></script>
+<script>
+(() => {
+'use strict';
+const FACTOR_LABEL = {quality: 'Quality', value: 'Value', growth: 'Growth', health: 'Financial strength', momentum: 'Momentum', risk: 'Risk (higher = steadier)'};
+const MET = {
+  pe: ['P/E (TTM)', 'x'], forward_pe: ['Forward P/E', 'x'], peg: ['PEG', 'x'], pb: ['Price / Book', 'x'],
+  ps: ['Price / Sales', 'x'], ev_ebitda: ['EV / EBITDA', 'x'], ev_revenue: ['EV / Revenue', 'x'],
+  earnings_yield: ['Earnings yield', '%'], fcf_yield: ['FCF yield', '%'],
+  gross_margin: ['Gross margin', '%'], operating_margin: ['Operating margin', '%'], net_margin: ['Net margin', '%'],
+  ebitda_margin: ['EBITDA margin', '%'], roe: ['Return on equity', '%'], roa: ['Return on assets', '%'],
+  operating_margin_trend: ['Op. margin change (period)', 'pts'],
+  revenue_growth: ['Revenue growth (YoY qtr)', '%'], earnings_growth: ['Earnings growth (YoY qtr)', '%'],
+  revenue_cagr: ['Revenue CAGR', '%'], earnings_cagr: ['Net income CAGR', '%'],
+  debt_to_equity: ['Debt / Equity', 'x'], current_ratio: ['Current ratio', 'x'], quick_ratio: ['Quick ratio', 'x'],
+  interest_coverage: ['Interest coverage', 'x'], net_debt: ['Net debt', 'money'], net_debt_to_ebitda: ['Net debt / EBITDA', 'x'],
+  total_cash: ['Cash & equivalents', 'money'], total_debt: ['Total debt', 'money'],
+  operating_cf: ['Operating cash flow', 'money'], free_cf: ['Free cash flow', 'money'], fcf_margin: ['FCF margin', '%'],
+  fcf_conversion: ['FCF / Net income', 'x'], dividend_yield: ['Dividend yield', '%'], payout_ratio: ['Payout ratio', '%'],
+  five_year_avg_dividend_yield: ['5y avg dividend yield', '%'], insiders: ['Insiders / promoters', '%'], institutions: ['Institutions', '%'],
+  beta: ['Beta', 'x'], volatility: ['Volatility (1y, annualized)', '%'], max_drawdown: ['Max drawdown (1y)', '%'],
+  return_6m: ['6-month return', '%'], return_1y: ['1-year return', '%'], vs_200dma: ['vs 200-day average', '%'], rsi: ['RSI 14', ''],
+};
+const GROUPS = [
+  ['Valuation', ['pe', 'forward_pe', 'peg', 'ev_ebitda', 'ev_revenue', 'pb', 'ps', 'earnings_yield', 'fcf_yield']],
+  ['Profitability', ['gross_margin', 'operating_margin', 'net_margin', 'ebitda_margin', 'roe', 'roa', 'operating_margin_trend']],
+  ['Growth', ['revenue_growth', 'earnings_growth', 'revenue_cagr', 'earnings_cagr']],
+  ['Financial strength', ['debt_to_equity', 'net_debt', 'net_debt_to_ebitda', 'interest_coverage', 'current_ratio', 'quick_ratio', 'total_cash', 'total_debt']],
+  ['Cash generation', ['operating_cf', 'free_cf', 'fcf_margin', 'fcf_conversion']],
+  ['Shareholders & risk', ['dividend_yield', 'payout_ratio', 'five_year_avg_dividend_yield', 'insiders', 'institutions', 'beta', 'volatility', 'max_drawdown']],
+];
+
+const esc = s => { const n = document.createElement('span'); n.textContent = s == null ? '' : String(s); return n.innerHTML; };
+const scoreColor = s => s == null ? 'var(--text-dim)' : s >= 65 ? 'var(--green-light)' : s >= 45 ? 'var(--amber)' : 'var(--red)';
+const dotClass = s => s == null ? '' : s >= 65 ? 'g' : s >= 45 ? 'a' : 'r';
+let D = null, chart = null, currency = 'INR';
+
+function curSym(c) { return {INR: '₹', USD: '$', EUR: '€', GBP: '£', JPY: '¥'}[c] || (c ? c + ' ' : ''); }
+function fmtBig(v) {
+  if (v == null || !Number.isFinite(v)) return '--';
+  const s = v < 0 ? '-' : '', a = Math.abs(v), sym = curSym(currency);
+  if (currency === 'INR') {
+    if (a >= 1e7) return s + sym + Number((a / 1e7).toFixed(0)).toLocaleString('en-IN') + ' Cr';
+    if (a >= 1e5) return s + sym + (a / 1e5).toFixed(2) + ' L';
+    return s + sym + a.toLocaleString('en-IN');
+  }
+  if (a >= 1e12) return s + sym + (a / 1e12).toFixed(2) + 'T';
+  if (a >= 1e9) return s + sym + (a / 1e9).toFixed(2) + 'B';
+  if (a >= 1e6) return s + sym + (a / 1e6).toFixed(2) + 'M';
+  return s + sym + a.toLocaleString('en-US');
+}
+function fmtMetric(key, v) {
+  if (v == null || !Number.isFinite(v)) return '--';
+  const unit = (MET[key] || [])[1];
+  if (unit === 'money') return fmtBig(v);
+  if (unit === '%') return (v > 0 && /growth|cagr|return|vs_/.test(key) ? '+' : '') + v.toFixed(2) + '%';
+  if (unit === 'pts') return (v > 0 ? '+' : '') + v.toFixed(1) + ' pts';
+  if (unit === 'x') return v.toFixed(2) + '×';
+  return v.toFixed(1);
+}
+function driverScores() {
+  const map = {};
+  Object.values(D.scores.factors).forEach(f => f.drivers.forEach(d => { map[d.metric] = d.score; }));
+  return map;
+}
+
+// ── Recent symbols ──
+function recent(add) {
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem('jtc_research_recent')) || []; } catch (_) {}
+  if (add) { list = [add, ...list.filter(s => s !== add)].slice(0, 8); try { localStorage.setItem('jtc_research_recent', JSON.stringify(list)); } catch (_) {} }
+  return list;
+}
+function renderRecent() {
+  document.getElementById('rsRecent').innerHTML = recent().map(s => `<span class="rs-chip" data-s="${esc(s)}">${esc(s)}</span>`).join('');
+}
+document.getElementById('rsRecent').addEventListener('click', e => { const c = e.target.closest('[data-s]'); if (c) open(c.dataset.s); });
+
+// ── Load ──
+let seq = 0;
+async function open(symbol) {
+  symbol = (symbol || '').trim().toUpperCase();
+  if (!symbol) return;
+  const my = ++seq;
+  history.replaceState(null, '', '/research?symbol=' + encodeURIComponent(symbol));
+  document.getElementById('rsChartLink').href = '/chart?symbol=' + encodeURIComponent(symbol);
+  document.getElementById('rsRoot').innerHTML = `<div class="rs-loading"><span class="spinner"></span>Building tear sheet for ${esc(symbol)}…</div>`;
+  const d = await fetchJSON('/api/research/' + encodeURIComponent(symbol));
+  if (my !== seq) return;
+  if (!d || d.error) {
+    document.getElementById('rsRoot').innerHTML = `<div class="card"><div class="empty-state"><p>${esc(d && d.error || 'Research unavailable')}</p><p>Check the symbol — NSE tickers like RELIANCE, US tickers like AAPL, indices like ^NSEI.</p></div></div>`;
+    return;
+  }
+  D = d; currency = d.profile.currency || (d.market === 'NSE' ? 'INR' : 'USD');
+  recent(symbol); renderRecent();
+  render();
+  loadChart();
+  loadPeers();
+}
+
+function render() {
+  const p = D.profile, px = D.price, m = D.metrics, s = D.scores, c = D.consensus;
+  const chg = px.change_pct, chgCls = chg >= 0 ? 'c-green' : 'c-red';
+  const lo = px.low_52w, hi = px.high_52w;
+  const pos = (v) => lo != null && hi != null && hi > lo ? Math.min(100, Math.max(0, (v - lo) / (hi - lo) * 100)) : null;
+  const t = D.technicals || {};
+  const dma = [[t.sma50, '#4A90D9', '50D'], [t.sma200, '#8B5CF6', '200D']].filter(x => x[0] != null && pos(x[0]) != null);
+  const comp = s.composite;
+  const ring = comp == null ? 0 : comp;
+  const circ = 2 * Math.PI * 44;
+  const dist = c.breakdown || {};
+  const distTotal = Object.values(dist).reduce((a, v) => a + v, 0);
+  const distColors = {strongBuy: '#2E7D50', buy: '#3DA06A', hold: '#E8A317', sell: '#c0392b', strongSell: '#DC3545'};
+
+  const heroLeft = `<div class="card card-body">
+      <div class="rs-name">${esc(p.name)}</div>
+      <div class="rs-meta">${esc(D.symbol)} · ${esc(p.exchange || D.market)}${p.sector ? ' · ' + esc(p.sector) : ''}${p.industry ? ' › ' + esc(p.industry) : ''}</div>
+      <div class="rs-price"><span class="px">${curSym(currency)}${fmtPrice(px.last)}</span>
+        <span class="chg ${chgCls}">${px.change != null ? (px.change >= 0 ? '+' : '') + fmtPrice(px.change) : ''} ${chg != null ? '(' + (chg >= 0 ? '+' : '') + chg.toFixed(2) + '%)' : ''}</span></div>
+      <div class="rs-kv"><span>Mkt cap <b>${fmtBig(m.market_cap)}</b></span><span>EV <b>${fmtBig(m.enterprise_value)}</b></span>
+        <span>Volume <b>${px.volume ? Number(px.volume).toLocaleString(currency === 'INR' ? 'en-IN' : 'en-US') : '--'}</b></span><span>Trend <b>${esc(t.trend || '--')}</b></span></div>
+      ${lo != null && hi != null ? `<div class="rs-range"><div class="rs-label" style="margin-bottom:8px;">52-week range</div>
+        <div class="rs-range-track">${dma.map(([v, col]) => `<span class="rs-range-dma" style="left:${pos(v)}%;background:${col}" title="${esc(String(fmtPrice(v)))}"></span>`).join('')}
+          <span class="rs-range-mark" style="left:${pos(px.last) ?? 0}%"></span></div>
+        <div class="rs-range-labels"><span>${fmtPrice(lo)}</span><span>${dma.map(([v, col, l]) => `<span style="color:${col}">${l} ${fmtPrice(v)}</span>`).join(' · ')}</span><span>${fmtPrice(hi)}</span></div></div>` : ''}
+    </div>`;
+
+  const heroModel = `<div class="card card-body"><div class="rs-label">Model view</div>
+      <div class="rs-view" style="margin-top:10px;">
+        <div class="rs-ring"><svg width="104" height="104"><circle cx="52" cy="52" r="44" fill="none" stroke="#1a1a22" stroke-width="8"/>
+          <circle cx="52" cy="52" r="44" fill="none" stroke="${scoreColor(comp)}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${circ * ring / 100} ${circ}"/></svg>
+          <div class="val" style="color:${scoreColor(comp)}">${comp == null ? '--' : Math.round(comp)}<small>/ 100</small></div></div>
+        <div><div class="rs-verdict" style="color:${scoreColor(comp)}">${esc(s.view)}</div>
+          <div class="rs-sub">Conviction: ${esc(s.conviction)}<br>${s.coverage}/6 factors scored<br>Weights: Quality 25 · Value 20 · Growth 20 · Strength 15 · Momentum 10 · Risk 10</div></div>
+      </div></div>`;
+
+  const heroStreet = `<div class="card card-body"><div class="rs-label">Street view</div>
+      ${c.analysts ? `<div class="rs-verdict" style="text-transform:capitalize;color:var(--cream)">${esc(c.recommendation || '--')}</div>
+        <div class="rs-sub">${c.analysts} analysts · mean rating ${c.recommendation_mean ?? '--'} (1 = strong buy, 5 = sell)</div>
+        ${distTotal ? `<div class="rs-dist">${Object.entries(distColors).map(([k, col]) => dist[k] ? `<span style="width:${dist[k] / distTotal * 100}%;background:${col}" title="${k}: ${dist[k]}"></span>` : '').join('')}</div>
+          <div class="rs-sub">${Object.keys(distColors).filter(k => k in dist).map(k => `${k.replace(/([A-Z])/g, ' $1').toLowerCase()} ${dist[k]}`).join(' · ')}</div>` : ''}
+        <div class="rs-kv" style="margin-top:12px;"><span>Target low <b>${fmtPrice(c.target_low)}</b></span><span>Mean <b>${fmtPrice(c.target_mean)}</b></span><span>High <b>${fmtPrice(c.target_high)}</b></span></div>
+        <div class="rs-sub" style="margin-top:8px;">Implied move to mean target: <b class="${pnlClass(c.upside_pct || 0)}">${c.upside_pct != null ? (c.upside_pct >= 0 ? '+' : '') + c.upside_pct.toFixed(1) + '%' : '--'}</b></div>`
+        : '<div class="rs-sub" style="margin-top:10px;">No analyst coverage in the data source.</div>'}
+      ${D.events && D.events.next_earnings ? `<div class="rs-sub" style="margin-top:8px;">Next results: <b>${esc(D.events.next_earnings)}</b>${D.events.eps_estimate != null ? ` · EPS est. ${fmtPrice(D.events.eps_estimate)}` : ''}</div>` : ''}
+    </div>`;
+
+  const factorRows = Object.entries(FACTOR_LABEL).map(([key, label]) => {
+    const f = s.factors[key] || {score: null, drivers: []};
+    return `<div class="rs-factor" data-f="${key}">
+      <div class="rs-factor-head"><span>${label}</span><span style="color:${scoreColor(f.score)}">${f.score == null ? 'n/a' : Math.round(f.score)}</span></div>
+      <div class="rs-factor-bar"><span style="width:${f.score || 0}%;background:${scoreColor(f.score)}"></span></div>
+      <div class="rs-drivers">${f.drivers.length ? f.drivers.map(d => `<div class="rs-driver"><span>${esc((MET[d.metric] || [d.metric])[0])}: ${fmtMetric(d.metric, d.value)}</span><span style="color:${scoreColor(d.score)}">${Math.round(d.score)}</span></div>`).join('') : '<div class="rs-driver">No scored inputs</div>'}</div>
+    </div>`;
+  }).join('');
+
+  const points = (list, icon, color) => list.length ? list.map(t => `<div class="rs-point"><i style="color:${color}">${icon}</i><span>${esc(t)}</span></div>`).join('') : '<div class="rs-point"><span class="c-dim">Nothing material flagged.</span></div>';
+  const scores = driverScores();
+  const metricCards = GROUPS.map(([title, keys]) => `<div class="card"><div class="card-header"><span class="card-title">${title}</span></div>
+      ${keys.filter(k => k in m).map(k => `<div class="rs-row"><span class="k"><span class="dot ${dotClass(scores[k])}"></span>${esc(MET[k][0])}</span><span class="v">${fmtMetric(k, m[k])}</span></div>`).join('')}</div>`).join('');
+
+  const notes = (D.notes || []).map(n => `<div class="rs-note">${esc(n)}</div>`).join('');
+  const annual = D.statements.annual || [];
+  const quarterly = D.statements.quarterly || [];
+
+  document.getElementById('rsRoot').innerHTML = `
+    <div class="rs-hero">${heroLeft}${heroModel}${heroStreet}</div>
+    ${notes ? `<div class="card" style="margin-bottom:12px;">${notes}</div>` : ''}
+    <div class="rs-grid2">
+      <div class="card"><div class="card-header"><span class="card-title">Price · 2 years daily</span><span class="card-badge">SMA 50 · SMA 200</span></div><div id="rsChart"></div></div>
+      <div class="card"><div class="card-header"><span class="card-title">Factor scorecard</span><span class="card-badge">click a factor for drivers</span></div>${factorRows}</div>
+    </div>
+    <div class="rs-grid3">
+      <div class="card"><div class="card-header"><span class="card-title">Bull case</span></div><div class="rs-points">${points(D.insights.bull, '▲', 'var(--green-light)')}</div></div>
+      <div class="card"><div class="card-header"><span class="card-title">Bear case</span></div><div class="rs-points">${points(D.insights.bear, '▼', 'var(--red)')}</div></div>
+      <div class="card"><div class="card-header"><span class="card-title">What to watch</span></div><div class="rs-points">${points(D.insights.watch, '◆', 'var(--amber)')}</div></div>
+    </div>
+    <div class="rs-metrics">${metricCards}</div>
+    ${annual.length ? `<div class="rs-grid2">
+      <div class="card"><div class="card-header"><span class="card-title">Annual revenue & net income</span><span class="card-badge">op. margin line</span></div>
+        <div id="rsFinChart" style="padding:10px 6px 0;"></div>
+        <div class="rs-legend"><span style="--c:#4A90D9">Revenue</span><span style="--c:#3DA06A">Net income</span><span style="--c:#E8A317">Operating margin</span></div></div>
+      <div class="card"><div class="card-header"><span class="card-title">Cash flow</span></div>
+        <div id="rsCashChart" style="padding:10px 6px 0;"></div>
+        <div class="rs-legend"><span style="--c:#8B5CF6">Operating CF</span><span style="--c:#2E7D50">Free CF</span></div></div>
+    </div>` : ''}
+    ${quarterly.length ? `<div class="card" style="margin-bottom:12px;"><div class="card-header"><span class="card-title">Recent quarters</span></div><div class="rs-table-wrap">
+      <table class="data-table rs-table"><thead><tr><th>Quarter</th><th>Revenue</th><th>Net income</th><th>Net margin</th><th>EPS</th></tr></thead><tbody>
+      ${quarterly.slice().reverse().map(q => `<tr><td>${esc(q.period)}</td><td>${fmtBig(q.revenue)}</td><td class="${pnlClass(q.net_income || 0)}">${fmtBig(q.net_income)}</td>
+        <td>${q.revenue && q.net_income != null ? (q.net_income / q.revenue * 100).toFixed(1) + '%' : '--'}</td><td>${q.eps != null ? fmtPrice(q.eps) : '--'}</td></tr>`).join('')}
+      </tbody></table></div></div>` : ''}
+    <div class="card" style="margin-bottom:12px;"><div class="card-header"><span class="card-title">Peer comparison</span><span class="card-badge" id="rsPeerBasis">loading</span></div>
+      <div class="rs-peer-input"><div class="sym-autocomplete" style="flex:1;"><input id="rsPeerInput" class="input" placeholder="Custom peers, comma separated (e.g. TCS, INFY, WIPRO)" style="padding:6px 10px;font-size:11px;"></div>
+        <button class="btn btn-sm" id="rsPeerBtn">Compare</button></div>
+      <div class="rs-table-wrap" id="rsPeers"><div class="rs-loading" style="padding:30px 0;"><span class="spinner"></span>Loading peers…</div></div></div>
+    ${p.summary ? `<div class="card"><div class="card-header"><span class="card-title">Business</span>${p.website ? `<a class="card-badge" href="${esc(p.website)}" target="_blank" rel="noopener noreferrer">website ↗</a>` : ''}</div>
+      <div class="rs-summary">${esc(p.summary)}${p.employees ? `<div class="rs-sub" style="margin-top:8px;">Employees: ${Number(p.employees).toLocaleString(currency === 'INR' ? 'en-IN' : 'en-US')}${p.country ? ' · ' + esc(p.country) : ''}</div>` : ''}</div></div>` : ''}`;
+
+  document.querySelectorAll('.rs-factor').forEach(el => el.addEventListener('click', () => el.classList.toggle('open')));
+  document.getElementById('rsPeerBtn').addEventListener('click', () => loadPeers(document.getElementById('rsPeerInput').value));
+  document.getElementById('rsPeerInput').addEventListener('keydown', e => { if (e.key === 'Enter') loadPeers(e.target.value); });
+  if (annual.length) {
+    groupedBars('rsFinChart', annual.map(a => a.period.slice(0, 4)),
+      [{color: '#4A90D9', values: annual.map(a => a.revenue)}, {color: '#3DA06A', values: annual.map(a => a.net_income)}],
+      annual.map(a => a.revenue && a.operating_income != null ? a.operating_income / a.revenue * 100 : null));
+    groupedBars('rsCashChart', annual.map(a => a.period.slice(0, 4)),
+      [{color: '#8B5CF6', values: annual.map(a => a.operating_cf)}, {color: '#2E7D50', values: annual.map(a => a.free_cf)}], null);
+  }
+}
+
+// Grouped bars (with an optional % line on its own axis), drawn as SVG.
+function groupedBars(id, labels, series, line) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const W = Math.max(320, el.clientWidth - 12), H = 220, pad = {l: 70, r: line ? 44 : 12, t: 12, b: 26};
+  const vals = series.flatMap(s => s.values).filter(v => v != null);
+  if (!vals.length) { el.innerHTML = '<div class="pc-empty" style="padding:20px;font:10px var(--mono);color:var(--text-muted)">Not reported</div>'; return; }
+  const max = Math.max(0, ...vals), min = Math.min(0, ...vals), span = max - min || 1;
+  const y = v => pad.t + (max - v) / span * (H - pad.t - pad.b);
+  const groupW = (W - pad.l - pad.r) / labels.length, barW = Math.min(28, groupW / (series.length + 1));
+  let svg = `<svg class="rs-svg" width="${W}" height="${H}">`;
+  for (let i = 0; i <= 4; i++) {
+    const v = max - span * i / 4, yy = y(v);
+    svg += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${yy}" y2="${yy}" stroke="#16161e"/><text x="${pad.l - 6}" y="${yy + 3}" text-anchor="end">${esc(fmtBig(v))}</text>`;
+  }
+  svg += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(0)}" y2="${y(0)}" stroke="#2a2a35"/>`;
+  labels.forEach((lab, gi) => {
+    const gx = pad.l + gi * groupW + (groupW - barW * series.length) / 2;
+    series.forEach((s, si) => {
+      const v = s.values[gi];
+      if (v == null) return;
+      const top = Math.min(y(v), y(0)), h = Math.max(1, Math.abs(y(v) - y(0)));
+      svg += `<rect x="${gx + si * barW}" y="${top}" width="${barW - 3}" height="${h}" rx="2" fill="${v < 0 ? '#DC3545' : s.color}"><title>${esc(lab)}: ${esc(fmtBig(v))}</title></rect>`;
+    });
+    svg += `<text x="${pad.l + gi * groupW + groupW / 2}" y="${H - 8}" text-anchor="middle">${esc(lab)}</text>`;
+  });
+  if (line && line.some(v => v != null)) {
+    const lv = line.filter(v => v != null), lmax = Math.max(...lv, 0) * 1.15 || 1, lmin = Math.min(0, ...lv);
+    const ly = v => pad.t + (lmax - v) / ((lmax - lmin) || 1) * (H - pad.t - pad.b);
+    const pts = line.map((v, i) => v == null ? null : [pad.l + i * groupW + groupW / 2, ly(v), v]).filter(Boolean);
+    svg += `<polyline fill="none" stroke="#E8A317" stroke-width="2" points="${pts.map(p => p[0] + ',' + p[1]).join(' ')}"/>`;
+    pts.forEach(p => { svg += `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#E8A317"><title>${p[2].toFixed(1)}%</title></circle><text x="${p[0]}" y="${p[1] - 7}" text-anchor="middle" style="fill:#E8A317">${p[2].toFixed(1)}%</text>`; });
+  }
+  el.innerHTML = svg + '</svg>';
+}
+
+async function loadChart() {
+  const el = document.getElementById('rsChart');
+  if (!el) return;
+  const d = await fetchJSON(`/api/chart/${encodeURIComponent(D.symbol)}?interval=1d`);
+  if (!d || d.error || !d.bars || !d.bars.length || !document.body.contains(el)) {
+    if (document.body.contains(el)) el.innerHTML = '<div class="empty-state"><p>No price history</p></div>';
+    return;
+  }
+  if (chart) { try { chart.remove(); } catch (_) {} }
+  chart = newChart(el);
+  const bars = d.bars;
+  const candles = chart.addCandlestickSeries({upColor: '#2E7D50', downColor: '#DC3545', borderUpColor: '#3DA06A', borderDownColor: '#DC3545', wickUpColor: '#3DA06A', wickDownColor: '#DC3545'});
+  candles.setData(bars.map(b => ({time: b.time, open: b.open, high: b.high, low: b.low, close: b.close})));
+  const vol = chart.addHistogramSeries({priceScaleId: 'vol', priceFormat: {type: 'volume'}, lastValueVisible: false, priceLineVisible: false});
+  chart.priceScale('vol').applyOptions({scaleMargins: {top: 0.82, bottom: 0}});
+  vol.setData(bars.map(b => ({time: b.time, value: b.volume || 0, color: b.close >= b.open ? 'rgba(46,125,80,.4)' : 'rgba(220,53,69,.4)'})));
+  const c = bars.map(b => b.close);
+  [[50, '#4A90D9'], [200, '#8B5CF6']].forEach(([n, color]) => {
+    const s = chart.addLineSeries({color, lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false});
+    s.setData(TA.sma(c, n).map((v, i) => v == null ? {time: bars[i].time} : {time: bars[i].time, value: v}));
+  });
+  if (D.consensus && D.consensus.target_mean) {
+    candles.createPriceLine({price: D.consensus.target_mean, color: 'rgba(232,163,23,.7)', lineStyle: LightweightCharts.LineStyle.Dashed, lineWidth: 1, axisLabelVisible: true, title: 'Street target'});
+  }
+  chart.timeScale().fitContent();
+}
+
+async function loadPeers(custom) {
+  const box = document.getElementById('rsPeers');
+  if (!box) return;
+  const symbols = (custom || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean).join(',');
+  const qs = symbols ? '?symbols=' + encodeURIComponent(symbols) : '';
+  box.innerHTML = '<div class="rs-loading" style="padding:30px 0;"><span class="spinner"></span>Loading peers…</div>';
+  const d = await fetchJSON(`/api/research/${encodeURIComponent(D.symbol)}/peers${qs}`);
+  if (!d || d.error || !Array.isArray(d.peers)) { box.innerHTML = `<div class="pc-empty" style="padding:14px;font:10px var(--mono)">${esc(d && d.error || 'Peers unavailable')}</div>`; return; }
+  document.getElementById('rsPeerBasis').textContent = d.basis === 'custom' ? 'custom peers' : d.basis === 'sector' ? 'sector peers' : 'no default peers — add your own';
+  const rows = d.peers.filter(r => !r.error);
+  if (rows.length < 2) { box.innerHTML = '<div style="padding:14px;font:10px var(--mono);color:var(--text-muted)">Add peers above to compare valuation and returns.</div>'; return; }
+  // Drop columns the data source left empty for every company (e.g. ROE for NSE listings).
+  const cols = [['pe', 'P/E', 'x'], ['forward_pe', 'Fwd P/E', 'x'], ['ev_ebitda', 'EV/EBITDA', 'x'], ['pb', 'P/B', 'x'], ['roe', 'ROE', '%'],
+    ['operating_margin', 'Op. margin', '%'], ['revenue_growth', 'Rev. growth', '%'], ['debt_to_equity', 'D/E', 'x'], ['dividend_yield', 'Div. yield', '%'], ['return_1y', '1y return', '%']]
+    .filter(([key]) => rows.some(r => r[key] != null));
+  const median = key => {
+    const v = rows.filter(r => r.symbol !== D.symbol).map(r => r[key]).filter(x => x != null && Number.isFinite(x)).sort((a, b) => a - b);
+    if (!v.length) return null;
+    const mid = Math.floor(v.length / 2);
+    return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
+  };
+  const cell = (v, unit) => v == null ? '--' : unit === '%' ? v.toFixed(1) + '%' : v.toFixed(1) + '×';
+  const subject = rows.find(r => r.symbol === D.symbol) || {};
+  const pePrem = subject.pe && median('pe') ? (subject.pe / median('pe') - 1) * 100 : null;
+  box.innerHTML = `<table class="data-table rs-table"><thead><tr><th>Company</th><th>Price</th><th>Mkt cap</th>${cols.map(c => `<th>${c[1]}</th>`).join('')}</tr></thead><tbody>
+    ${rows.map(r => `<tr class="${r.symbol === D.symbol ? 'subject' : ''}"><td><a href="/research?symbol=${encodeURIComponent(r.symbol)}">${esc(r.symbol)}</a> <span class="c-dim">${esc((r.name || '').slice(0, 24))}</span></td>
+      <td>${fmtPrice(r.price)}</td><td>${fmtBig(r.market_cap)}</td>${cols.map(c => `<td>${cell(r[c[0]], c[2])}</td>`).join('')}</tr>`).join('')}
+    <tr class="median"><td>Peer median</td><td></td><td></td>${cols.map(c => `<td>${cell(median(c[0]), c[2])}</td>`).join('')}</tr>
+    </tbody></table>
+    ${pePrem != null ? `<div class="rs-note" style="color:var(--text-dim)">${esc(D.symbol)} trades at ${subject.pe.toFixed(1)}× trailing earnings vs a peer median of ${median('pe').toFixed(1)}× — a ${pePrem >= 0 ? 'premium' : 'discount'} of ${Math.abs(pePrem).toFixed(0)}%.</div>` : ''}`;
+}
+
+initSymbolAutocomplete('rsSymbol', 'rsSymDropdown', open);
+renderRecent();
+const start = new URLSearchParams(location.search).get('symbol') || recent()[0] || 'RELIANCE';
+open(start);
+})();
+</script>
+{% endblock %}

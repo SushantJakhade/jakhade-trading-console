@@ -1,0 +1,42 @@
+[Unit]
+Description=Jakhade Trading Console
+After=network.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=jtc
+Group=jtc
+WorkingDirectory=/opt/jtc
+EnvironmentFile=/opt/jtc/.env
+# Runtime state lives outside the code: systemd creates /var/lib/jtc for the
+# service user and keeps it writable under ProtectSystem=strict.
+StateDirectory=jtc
+StateDirectoryMode=0750
+Environment=JTC_DATA_DIR=/var/lib/jtc
+Environment=XDG_CACHE_HOME=/var/lib/jtc/.cache
+# gunicorn listens on loopback only and Flask trusts exactly one proxy hop
+# (nginx). EnvironmentFile wins over Environment=, so .env can change these.
+Environment=HOST=127.0.0.1
+Environment=TRUSTED_PROXY_HOPS=1
+# FLASK_ENV is set on the command line so a development value in .env cannot
+# weaken production (default admin, cookie and HSTS settings).
+ExecStart=/usr/bin/env FLASK_ENV=production /opt/jtc/venv/bin/gunicorn -c gunicorn.conf.py dashboard:app
+Restart=on-failure
+RestartSec=5s
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

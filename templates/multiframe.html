@@ -1,0 +1,509 @@
+{% extends "base.html" %}
+{% set needs_charts = true %}
+{% block title %}Jakhade Trading Console — Multi-TF{% endblock %}
+{% block page_title %}Multi-Timeframe Analysis{% endblock %}
+
+{% block extra_styles %}
+<style>
+/* ═══════════════════════════════════════════════════════════
+   MULTI-TIMEFRAME PAGE STYLES
+═══════════════════════════════════════════════════════════ */
+.mtf-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.mtf-controls .sym-autocomplete { min-width: 220px; }
+.mtf-controls .sym-autocomplete input {
+  font-size: 11px;
+  padding: 7px 10px;
+}
+
+.analyze-btn {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  padding: 7px 18px;
+  border: 1px solid var(--green);
+  background: var(--green-glow);
+  color: var(--green-light);
+  cursor: pointer;
+  border-radius: var(--radius);
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+.analyze-btn:hover { background: var(--green); color: #fff; }
+.analyze-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.quick-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.quick-chip {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.8px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-dim);
+  cursor: pointer;
+  border-radius: 3px;
+  transition: all 0.15s;
+}
+.quick-chip:hover {
+  border-color: var(--green);
+  color: var(--green-light);
+  background: var(--green-glow);
+}
+
+/* ── 2x2 Grid ── */
+.mtf-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+@media (max-width: 900px) {
+  .mtf-grid { grid-template-columns: 1fr; }
+}
+
+.mtf-panel {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.mtf-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.tf-badge {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 3px;
+  background: var(--cream-dim);
+  color: var(--cream);
+  border: 1px solid var(--border-hi);
+}
+.signal-badge {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  padding: 3px 10px;
+  border-radius: 3px;
+  font-weight: 600;
+}
+.signal-badge.bullish { background: var(--green-glow); color: var(--green-light); border: 1px solid var(--green); }
+.signal-badge.bearish { background: var(--red-dim); color: var(--red); border: 1px solid var(--red); }
+.signal-badge.neutral { background: var(--amber-dim); color: var(--amber); border: 1px solid var(--amber); }
+
+.mtf-chart-container {
+  height: 250px;
+  width: 100%;
+  background: var(--bg-panel);
+}
+
+.mtf-indicators {
+  display: flex;
+  gap: 12px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.mtf-ind {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.5px;
+  color: var(--text-dim);
+}
+.mtf-ind span {
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* ── Confluence Bar ── */
+.confluence-bar {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.confluence-label {
+  font-family: var(--serif);
+  font-size: 16px;
+  color: var(--text-bright);
+}
+.confluence-detail {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-top: 4px;
+}
+.confluence-confidence {
+  font-family: var(--mono);
+  font-size: 22px;
+  font-weight: 700;
+}
+.confluence-confidence.up { color: var(--green-light); }
+.confluence-confidence.neutral { color: var(--amber); }
+.confluence-confidence.down { color: var(--red); }
+
+/* ── Indicator Table ── */
+.mtf-table-wrap {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.mtf-table-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.mtf-table-toggle:hover { background: var(--bg-hover); }
+.mtf-table-toggle-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.mtf-table-toggle svg {
+  width: 14px;
+  height: 14px;
+  stroke: var(--text-dim);
+  fill: none;
+  stroke-width: 2;
+  transition: transform 0.2s;
+}
+.mtf-table-toggle.open svg { transform: rotate(180deg); }
+
+.mtf-table-body { display: none; }
+.mtf-table-body.show { display: block; }
+
+.mtf-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.mtf-table th {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-row);
+}
+.mtf-table td {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+}
+.mtf-table tr:last-child td { border-bottom: none; }
+
+/* ── Empty / Loading States ── */
+.mtf-empty {
+  text-align: center;
+  padding: 80px 20px;
+  color: var(--text-dim);
+}
+.mtf-empty-icon {
+  font-size: 40px;
+  margin-bottom: 12px;
+  opacity: 0.3;
+}
+.mtf-empty-text {
+  font-family: var(--serif);
+  font-size: 16px;
+  color: var(--text-dim);
+  margin-bottom: 6px;
+}
+.mtf-empty-hint {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-muted);
+}
+.mtf-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 100px 20px;
+  color: var(--text-dim);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.mtf-loading .spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--border);
+  border-top-color: var(--green);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Controls -->
+<div class="mtf-controls">
+  <div class="sym-autocomplete">
+    <input class="input" id="mtfSymSearch" placeholder="Search symbol..." autocomplete="off">
+    <div class="sym-dropdown" id="mtfSymDropdown"></div>
+  </div>
+  <button class="analyze-btn" id="analyzeBtn" onclick="analyzeFromInput()">Analyze</button>
+  <div class="quick-chips">
+    <button class="quick-chip" onclick="analyzeSymbol('RELIANCE')">RELIANCE</button>
+    <button class="quick-chip" onclick="analyzeSymbol('SBIN')">SBIN</button>
+    <button class="quick-chip" onclick="analyzeSymbol('HDFCBANK')">HDFCBANK</button>
+    <button class="quick-chip" onclick="analyzeSymbol('TCS')">TCS</button>
+    <button class="quick-chip" onclick="analyzeSymbol('INFY')">INFY</button>
+    <button class="quick-chip" onclick="analyzeSymbol('AAPL')">AAPL</button>
+    <button class="quick-chip" onclick="analyzeSymbol('BTC-USD')">BTC-USD</button>
+  </div>
+</div>
+
+<!-- Empty state -->
+<div id="mtfEmpty" class="mtf-empty">
+  <div class="mtf-empty-icon">
+    <svg width="48" height="48" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="12 2 2 7 12 12 22 7"/>
+      <polyline points="2 17 12 22 22 17"/>
+      <polyline points="2 12 12 17 22 12"/>
+    </svg>
+  </div>
+  <div class="mtf-empty-text">Select a symbol to analyze</div>
+  <div class="mtf-empty-hint">Search or click a quick-pick above</div>
+</div>
+
+<!-- Loading state -->
+<div id="mtfLoading" class="mtf-loading" style="display:none;">
+  <div class="spinner"></div>
+  Fetching multi-timeframe data...
+</div>
+
+<!-- Results container -->
+<div id="mtfResults" style="display:none;">
+  <!-- 2x2 Chart Grid -->
+  <div class="mtf-grid" id="mtfGrid"></div>
+
+  <!-- Confluence Bar -->
+  <div class="confluence-bar" id="confluenceBar">
+    <div>
+      <div class="confluence-label" id="confluenceLabel">--</div>
+      <div class="confluence-detail" id="confluenceDetail">--</div>
+    </div>
+    <div class="confluence-confidence" id="confluenceConfidence">--</div>
+  </div>
+
+  <!-- Expandable Indicator Table -->
+  <div class="mtf-table-wrap">
+    <div class="mtf-table-toggle" id="tableToggle" onclick="toggleTable()">
+      <span class="mtf-table-toggle-label">Detailed Indicators</span>
+      <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+    </div>
+    <div class="mtf-table-body" id="tableBody">
+      <table class="mtf-table">
+        <thead>
+          <tr>
+            <th>Timeframe</th>
+            <th>RSI</th>
+            <th>MACD</th>
+            <th>ADX</th>
+            <th>BB %B</th>
+            <th>Trend</th>
+            <th>Signal</th>
+          </tr>
+        </thead>
+        <tbody id="indicatorTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+// ═══════════════════════════════════════════════════════════
+// MULTI-TIMEFRAME ANALYSIS
+// ═══════════════════════════════════════════════════════════
+
+let mtfCharts = [];
+let mtfRenderGen = 0;
+let currentSymbol = null;
+
+// Init autocomplete
+initSymbolAutocomplete('mtfSymSearch', 'mtfSymDropdown', (sym) => analyzeSymbol(sym));
+
+// Enter key support
+document.getElementById('mtfSymSearch').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') analyzeFromInput();
+});
+
+function analyzeFromInput() {
+  const val = document.getElementById('mtfSymSearch').value.trim().toUpperCase();
+  if (val) analyzeSymbol(val);
+}
+
+async function analyzeSymbol(sym) {
+  currentSymbol = sym;
+  document.getElementById('mtfSymSearch').value = sym;
+
+  // Show loading
+  document.getElementById('mtfEmpty').style.display = 'none';
+  document.getElementById('mtfResults').style.display = 'none';
+  document.getElementById('mtfLoading').style.display = 'flex';
+  document.getElementById('analyzeBtn').disabled = true;
+
+  // Destroy old charts; disconnect their observers first or they fire on
+  // the removed containers and call into disposed charts.
+  mtfCharts.forEach(c => { try { c.remove(); } catch(e) {} });
+  mtfCharts = [];
+
+  try {
+    const resp = await fetch(`/api/multiframe/${encodeURIComponent(sym)}`);
+    const data = await resp.json();
+    if (data.error) throw new Error(data.error);
+
+    renderResults(data);
+  } catch (err) {
+    document.getElementById('mtfLoading').style.display = 'none';
+    document.getElementById('mtfEmpty').style.display = 'block';
+    document.querySelector('.mtf-empty-text').textContent = 'Error loading data';
+    document.querySelector('.mtf-empty-hint').textContent = err.message;
+  } finally {
+    document.getElementById('analyzeBtn').disabled = false;
+  }
+}
+
+function renderResults(data) {
+  const gen = ++mtfRenderGen;
+  document.getElementById('mtfLoading').style.display = 'none';
+  document.getElementById('mtfResults').style.display = 'block';
+
+  // Render grid panels
+  const grid = document.getElementById('mtfGrid');
+  grid.innerHTML = '';
+
+  data.timeframes.forEach((tf, idx) => {
+    const panel = document.createElement('div');
+    panel.className = 'mtf-panel';
+
+    const signalClass = tf.signal === 'BULLISH' ? 'bullish' : tf.signal === 'BEARISH' ? 'bearish' : 'neutral';
+
+    let indicatorsHTML = '';
+    if (tf.indicators) {
+      const ind = tf.indicators;
+      indicatorsHTML = `
+        <div class="mtf-indicators">
+          <div class="mtf-ind">RSI <span>${ind.rsi}</span></div>
+          <div class="mtf-ind">MACD <span style="color:${ind.macd_hist > 0 ? 'var(--green-light)' : 'var(--red)'}">${ind.macd_hist > 0 ? 'Bullish' : 'Bearish'}</span></div>
+          <div class="mtf-ind">ADX <span>${ind.adx}</span></div>
+          <div class="mtf-ind">Trend <span style="color:${ind.trend === 'UP' ? 'var(--green-light)' : 'var(--red)'}">${ind.trend}</span></div>
+        </div>`;
+    }
+
+    panel.innerHTML = `
+      <div class="mtf-panel-header">
+        <span class="tf-badge">${tf.name}</span>
+        ${tf.error ? `<span class="signal-badge neutral">${tf.error}</span>` : `<span class="signal-badge ${signalClass}">${tf.signal}${tf.stretched ? ' · ' + tf.stretched.toUpperCase() : ''}</span>`}
+      </div>
+      <div class="mtf-chart-container" id="mtfChart${idx}"></div>
+      ${indicatorsHTML}
+    `;
+    grid.appendChild(panel);
+
+    // Create chart if we have candles
+    if (tf.candles && tf.candles.length > 0) {
+      setTimeout(() => {
+        const container = document.getElementById(`mtfChart${idx}`);
+        if (!container || gen !== mtfRenderGen) return;  // a newer analysis replaced this grid
+        const chart = newChart(container, {crosshair: {mode: LightweightCharts.CrosshairMode.Normal}, timeScale: {timeVisible: true}});
+
+        const series = chart.addCandlestickSeries({
+          upColor: '#2E7D50',
+          downColor: '#DC3545',
+          borderUpColor: '#3DA06A',
+          borderDownColor: '#DC3545',
+          wickUpColor: '#3DA06A',
+          wickDownColor: '#DC3545',
+        });
+        series.setData(tf.candles);
+        chart.timeScale().fitContent();
+        mtfCharts.push(chart);
+      }, 50);
+    }
+  });
+
+  // Confluence bar
+  const confLabel = document.getElementById('confluenceLabel');
+  const confDetail = document.getElementById('confluenceDetail');
+  const confConf = document.getElementById('confluenceConfidence');
+
+  confLabel.textContent = data.confluence[0] + data.confluence.slice(1).toLowerCase();
+  confDetail.textContent = `${data.bullish_count} bullish, ${data.bearish_count} bearish, ${data.total_timeframes - data.bullish_count - data.bearish_count} neutral. `
+    + 'Each timeframe counts trend, MACD and RSI. This says where the price has been heading; it is not a tested buy or sell signal.';
+
+  confConf.textContent = `${Math.max(data.bullish_count, data.bearish_count)}/${data.total_timeframes}`;
+  confConf.title = 'Timeframes that agree';
+  confConf.className = 'confluence-confidence';
+  confConf.classList.add(data.bullish_count > data.bearish_count ? 'up' : data.bearish_count > data.bullish_count ? 'down' : 'neutral');
+
+  // Indicator table
+  const tbody = document.getElementById('indicatorTableBody');
+  tbody.innerHTML = '';
+  data.timeframes.forEach(tf => {
+    const tr = document.createElement('tr');
+    if (tf.error) {
+      tr.innerHTML = `<td>${tf.name}</td><td colspan="6" style="color:var(--text-dim)">${tf.error}</td>`;
+    } else {
+      const ind = tf.indicators;
+      const signalClass = tf.signal === 'BULLISH' ? 'color:var(--green-light)' : tf.signal === 'BEARISH' ? 'color:var(--red)' : 'color:var(--amber)';
+      const trendColor = ind.trend === 'UP' ? 'color:var(--green-light)' : 'color:var(--red)';
+      const macdColor = ind.macd_hist > 0 ? 'color:var(--green-light)' : 'color:var(--red)';
+      tr.innerHTML = `
+        <td>${tf.name}</td>
+        <td style="${ind.rsi < 30 ? 'color:var(--green-light)' : ind.rsi > 70 ? 'color:var(--red)' : ''}">${ind.rsi}</td>
+        <td style="${macdColor}">${ind.macd_hist > 0 ? '+' : ''}${ind.macd_hist}</td>
+        <td style="${ind.adx > 25 ? 'color:var(--green-light)' : 'color:var(--text-dim)'}">${ind.adx}</td>
+        <td>${ind.bb_pct_b}</td>
+        <td style="${trendColor}">${ind.trend}</td>
+        <td style="${signalClass};font-weight:600">${tf.signal}</td>
+      `;
+    }
+    tbody.appendChild(tr);
+  });
+}
+
+function toggleTable() {
+  const toggle = document.getElementById('tableToggle');
+  const body = document.getElementById('tableBody');
+  toggle.classList.toggle('open');
+  body.classList.toggle('show');
+}
+</script>
+{% endblock %}

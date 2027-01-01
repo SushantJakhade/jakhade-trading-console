@@ -1,0 +1,382 @@
+{% extends "base.html" %}
+{% block title %}Jakhade Trading Console — Trade Journal{% endblock %}
+{% block page_title %}Trade Journal{% endblock %}
+
+{% block extra_styles %}
+<style>
+.journal-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  height: calc(100vh - var(--header-h) - var(--status-h) - 32px);
+  overflow-y: auto;
+}
+
+.journal-filters {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.filter-chip {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 1px;
+  padding: 4px 10px;
+  border: 1px solid var(--border-hi);
+  border-radius: 3px;
+  cursor: pointer;
+  color: var(--text-dim);
+  background: transparent;
+  transition: all 0.15s;
+}
+.filter-chip:hover { border-color: var(--text-dim); }
+.filter-chip.active { border-color: var(--green); color: var(--green-light); background: var(--green-glow); }
+
+.journal-table-wrap {
+  flex: 1;
+  overflow: auto;
+}
+
+.journal-row {
+  display: grid;
+  grid-template-columns: 40px 80px 60px 70px 1fr 80px 80px 60px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--mono);
+  font-size: 10px;
+  align-items: center;
+  gap: 8px;
+  transition: background 0.1s;
+  cursor: pointer;
+}
+.journal-row:hover { background: var(--bg-hover); }
+.journal-row.header-row {
+  font-size: 8px;
+  color: var(--text-dim);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  cursor: default;
+  position: sticky;
+  top: 0;
+  background: var(--bg-card);
+  z-index: 2;
+  border-bottom: 1px solid var(--border-hi);
+}
+.journal-row.header-row:hover { background: var(--bg-card); }
+
+.journal-row:focus-visible { outline: 1px solid var(--border-focus); outline-offset: -1px; }
+
+.journal-expand {
+  padding: 12px 16px;
+  background: var(--bg-row);
+  border-bottom: 1px solid var(--border);
+}
+.journal-empty { padding: 40px 16px; text-align: center; color: var(--text-dim); font-size: 12px; }
+.note-texts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.note-texts .form-label { margin-bottom: 4px; }
+.note-foot { display: flex; align-items: flex-end; gap: 16px; margin-top: 10px; flex-wrap: wrap; }
+
+.note-area {
+  width: 100%;
+  min-height: 60px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 12px;
+  padding: 8px;
+  resize: vertical;
+  outline: none;
+}
+.note-area:focus { border-color: var(--border-focus); }
+
+.rating-stars {
+  display: flex;
+  gap: 4px;
+}
+.star {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 14px;
+  cursor: pointer;
+  color: var(--text-muted);
+  transition: color 0.15s;
+}
+.star.filled { color: var(--amber); }
+.star:hover { color: var(--amber); }
+
+.tag-input-wrap {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.tag-input {
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 3px 8px;
+  border: 1px dashed var(--border-hi);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text);
+  outline: none;
+  width: 110px;
+}
+.tag-removable {
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+.tag-removable:hover { opacity: 0.6; }
+
+.journal-summary {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+
+@media (max-width: 700px) {
+  .journal-summary { grid-template-columns: repeat(2, 1fr); }
+  .journal-table-wrap > * { min-width: 640px; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="journal-page fade-in">
+  <!-- Summary KPIs -->
+  <div class="journal-summary" id="journalSummary">
+    <div class="kpi-box"><span class="kpi-label">Total Trades</span><span class="kpi-value c-cream" id="jTotal">--</span></div>
+    <div class="kpi-box"><span class="kpi-label">Noted</span><span class="kpi-value c-blue" id="jNoted">--</span></div>
+    <div class="kpi-box"><span class="kpi-label">Avg Rating</span><span class="kpi-value c-amber" id="jRating">--</span></div>
+    <div class="kpi-box"><span class="kpi-label">Best Trade</span><span class="kpi-value c-green" id="jBest">--</span></div>
+    <div class="kpi-box"><span class="kpi-label">Worst Trade</span><span class="kpi-value c-red" id="jWorst">--</span></div>
+  </div>
+
+  <!-- Filters -->
+  <div class="journal-filters">
+    <span style="font-family:var(--mono); font-size:9px; color:var(--text-dim); letter-spacing:1px;">FILTER:</span>
+    <button class="filter-chip active" data-filter="all">ALL</button>
+    <button class="filter-chip" data-filter="winners">WINNERS</button>
+    <button class="filter-chip" data-filter="losers">LOSERS</button>
+    <button class="filter-chip" data-filter="noted">WITH NOTES</button>
+    <button class="filter-chip" data-filter="long">LONG</button>
+    <button class="filter-chip" data-filter="short">SHORT</button>
+  </div>
+
+  <!-- Trade Table -->
+  <div class="card" style="flex:1; display:flex; flex-direction:column;">
+    <div class="card-header">
+      <span class="card-title">Trade Journal</span>
+      <span class="card-badge" id="jCount">0</span>
+    </div>
+    <div class="journal-table-wrap">
+      <div class="journal-row header-row">
+        <span>#</span>
+        <span>Symbol</span>
+        <span>Side</span>
+        <span>Strategy</span>
+        <span>Entry / Exit / Reason</span>
+        <span style="text-align:right;">P&L</span>
+        <span style="text-align:right;">Rating</span>
+        <span style="text-align:center;">Notes</span>
+      </div>
+      <div id="journalBody"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const isNoted = t => Boolean(t.notes || t.lessons || (t.tags || []).length || t.rating);
+const SHOWS = {
+  all: () => true, noted: isNoted,
+  winners: t => (t.pnl || 0) > 0, losers: t => (t.pnl || 0) < 0,
+  long: t => t.side === 'LONG', short: t => t.side === 'SHORT',
+};
+const tableBody = document.getElementById('journalBody');
+const openRows = new Set();     // trades whose note is open
+const drafts = new Map();       // what was typed and is not saved yet, by trade
+let journalData = [], currentFilter = 'all';
+
+async function loadJournal() {
+  const answer = await fetchJSON('/api/journal');
+  if (!Array.isArray(answer)) {
+    const problem = answer && answer.error || 'The journal could not be loaded';
+    tableBody.innerHTML = `<div class="journal-empty c-red">${escHtml(problem)}</div>`;
+    return;
+  }
+  journalData = answer;
+  updateJournalSummary();
+  renderJournal();
+}
+
+const tradeAt = idx => journalData.find(t => t.idx === idx);
+
+function updateJournalSummary() {
+  document.getElementById('jTotal').textContent = journalData.length;
+  document.getElementById('jNoted').textContent = journalData.filter(isNoted).length;
+  const ratings = journalData.filter(t => t.rating > 0).map(t => t.rating);
+  document.getElementById('jRating').textContent = ratings.length ? (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1) : '--';
+  const pnls = journalData.map(t => t.pnl || 0);
+  for (const [id, pick] of [['jBest', Math.max], ['jWorst', Math.min]]) {
+    const el = document.getElementById(id), value = pnls.length ? pnls.reduce((a, b) => pick(a, b)) : null;
+    el.textContent = fmtMoney(value);
+    el.className = 'kpi-value ' + pnlClass(value);
+  }
+}
+
+function renderJournal() {
+  const shown = journalData.filter(SHOWS[currentFilter]).reverse();
+  document.getElementById('jCount').textContent = shown.length;
+  tableBody.innerHTML = shown.length ? shown.map(t => `<div class="journal-entry" data-idx="${t.idx}">${entryHtml(t)}</div>`).join('')
+    : `<div class="journal-empty">${journalData.length ? 'No trade matches this filter' : 'No closed trades yet. Each one appears here, ready for your notes.'}</div>`;
+}
+
+function redraw(idx) {
+  const el = tableBody.querySelector(`.journal-entry[data-idx="${idx}"]`);
+  if (el) el.innerHTML = entryHtml(tradeAt(idx));
+}
+
+function entryHtml(t) {
+  const pnl = t.pnl || 0, stars = Math.max(0, Math.min(5, parseInt(t.rating, 10) || 0));
+  const long = String(t.side || '').toLowerCase() === 'long', price = v => currencySymbol(t.symbol) + fmtPrice(v);
+  const open = openRows.has(t.idx);
+  return `<div class="journal-row" role="button" tabindex="0" aria-expanded="${open}">
+      <span class="c-dim">${t.idx + 1}</span>
+      <span style="color:var(--cream); font-weight:600;">${escHtml(t.symbol)}</span>
+      <span><span class="tag tag-${long ? 'green' : 'red'}">${escHtml(t.side)}</span></span>
+      <span class="c-dim">${escHtml(t.strategy)}</span>
+      <span class="c-dim" style="font-size:9px;">${price(t.entry)} → ${price(t.exit)} | ${escHtml(t.reason)}</span>
+      <span style="text-align:right;" class="${pnlClass(pnl)}">${fmtMoney(pnl)}</span>
+      <span style="text-align:right;">${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}</span>
+      <span style="text-align:center;">${isNoted(t) ? '<span class="tag tag-blue">NOTE</span>' : ''}</span>
+    </div>${open ? `<div class="journal-expand">${noteForm(t.idx)}</div>` : ''}`;
+}
+
+// Notes are stored with their markup escaped; a text field needs the plain words.
+function plain(stored) {
+  const field = document.createElement('textarea');
+  field.innerHTML = stored || '';
+  return field.value;
+}
+
+function draftOf(idx) {
+  if (!drafts.has(idx)) {
+    const t = tradeAt(idx);
+    drafts.set(idx, {notes: plain(t.notes), lessons: plain(t.lessons), tags: [...(t.tags || [])], rating: t.rating || 0, changed: false});
+  }
+  return drafts.get(idx);
+}
+
+function noteForm(idx) {
+  const d = draftOf(idx);
+  const text = (field, label, hint) => `<div>
+      <label class="form-label" for="${field}-${idx}">${label}</label>
+      <textarea class="note-area" id="${field}-${idx}" data-field="${field}" maxlength="1000" placeholder="${hint}">${escHtml(d[field])}</textarea>
+    </div>`;
+  return `<div class="note-texts">
+      ${text('notes', 'Notes', 'Why this trade, and how did it go?')}
+      ${text('lessons', 'Lessons learned', 'What to repeat or avoid next time')}
+    </div>
+    <div class="note-foot">
+      <div>
+        <span class="form-label">Rating</span>
+        <div class="rating-stars">${[1, 2, 3, 4, 5].map(n =>
+          `<button type="button" class="star ${n <= d.rating ? 'filled' : ''}" data-star="${n}" aria-label="${n} of 5 stars" aria-pressed="${n === d.rating}">★</button>`).join('')}</div>
+      </div>
+      <div style="flex:1;">
+        <label class="form-label" for="tag-${idx}">Tags</label>
+        <div class="tag-input-wrap">
+          ${d.tags.map(tag => `<button type="button" class="tag tag-green tag-removable" data-tag="${escHtml(tag)}" title="Remove this tag">${escHtml(tag)} ×</button>`).join('')}
+          <input class="tag-input" id="tag-${idx}" placeholder="+ tag, Enter" maxlength="32">
+        </div>
+      </div>
+      <button type="button" class="btn btn-primary btn-sm" data-save>Save</button>
+    </div>`;
+}
+
+const idxOf = el => Number(el.closest('.journal-entry').dataset.idx);
+
+function change(idx, fields) {
+  Object.assign(draftOf(idx), fields, {changed: true});
+}
+
+function toggleRow(idx) {
+  if (!openRows.delete(idx)) openRows.add(idx);
+  redraw(idx);
+}
+
+function addTag(idx, typed) {
+  const tag = typed.trim().toUpperCase().replace(/[^A-Z0-9 _-]/g, '').slice(0, 32).trim(), tags = draftOf(idx).tags;
+  if (tag && !tags.includes(tag)) change(idx, {tags: [...tags, tag]});
+  redraw(idx);
+  document.getElementById('tag-' + idx).focus();
+}
+
+async function saveNote(idx) {
+  const draft = draftOf(idx), {notes, lessons, tags, rating} = draft, sent = JSON.stringify(draft);
+  const r = await fetchJSON('/api/journal/note', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({trade_idx: idx, notes, lessons, tags, rating}),
+  });
+  if (!r || !r.ok) {          // what was typed stays on the page
+    showToast('Not saved: ' + (r && r.error || 'the server did not answer'), true);
+    return;
+  }
+  Object.assign(tradeAt(idx), r.note);
+  if (JSON.stringify(draft) === sent) { drafts.delete(idx); openRows.delete(idx); }
+  updateJournalSummary();
+  redraw(idx);
+  showToast('Note saved');
+}
+
+// One listener for the whole table: names and tags never end up inside inline scripts.
+tableBody.addEventListener('click', e => {
+  if (!e.target.closest('.journal-entry')) return;
+  const idx = idxOf(e.target), star = e.target.closest('.star'), tag = e.target.closest('.tag-removable');
+  if (star) {
+    const value = Number(star.dataset.star);
+    change(idx, {rating: value === draftOf(idx).rating ? 0 : value});       // the same star again clears it
+    redraw(idx);
+  } else if (tag) {
+    change(idx, {tags: draftOf(idx).tags.filter(t => t !== tag.dataset.tag)});
+    redraw(idx);
+  } else if (e.target.closest('[data-save]')) saveNote(idx);
+  else if (e.target.closest('.journal-row')) toggleRow(idx);
+});
+
+tableBody.addEventListener('input', e => {
+  if (e.target.dataset.field) change(idxOf(e.target), {[e.target.dataset.field]: e.target.value});
+});
+
+tableBody.addEventListener('keydown', e => {
+  if (e.target.matches('.tag-input') && e.key === 'Enter') addTag(idxOf(e.target), e.target.value);
+  else if (e.target.matches('.journal-row') && (e.key === 'Enter' || e.key === ' ')) {
+    e.preventDefault();
+    const idx = idxOf(e.target);
+    toggleRow(idx);
+    tableBody.querySelector(`.journal-entry[data-idx="${idx}"] .journal-row`).focus();
+  }
+});
+
+document.querySelectorAll('.filter-chip').forEach(chip => chip.addEventListener('click', () => {
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.toggle('active', c === chip));
+  currentFilter = chip.dataset.filter;
+  renderJournal();
+}));
+
+window.addEventListener('beforeunload', e => {
+  if ([...drafts.values()].some(d => d.changed)) e.preventDefault();       // the browser asks before leaving
+});
+
+loadJournal();
+</script>
+{% endblock %}

@@ -1,0 +1,658 @@
+{% extends "base.html" %}
+{% set needs_charts = true %}
+{% block title %}Jakhade Trading Console — Pro Chart{% endblock %}
+{% block page_title %}Pro Chart{% endblock %}
+
+{% block extra_styles %}
+<style>
+.pc-shell { display:flex; flex-direction:column; gap:10px; height:calc(100vh - var(--header-h) - var(--status-h) - 56px); min-height:520px; }
+.pc-toolbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.pc-symbol { width:190px; }
+.pc-compare { width:150px; }
+.pc-group { display:flex; border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; }
+.pc-group button, .pc-btn {
+  background:var(--bg-card); color:var(--text-dim); border:none; border-right:1px solid var(--border);
+  font:500 10px var(--mono); letter-spacing:.5px; padding:7px 9px; cursor:pointer; min-width:32px;
+}
+.pc-group button:last-child { border-right:none; }
+.pc-btn { border:1px solid var(--border); border-radius:var(--radius); }
+.pc-group button:hover, .pc-btn:hover { color:var(--text); background:var(--bg-hover); }
+.pc-group button.active, .pc-btn.active { color:var(--green-light); background:var(--green-glow); }
+.pc-select { width:auto; padding:6px 10px; font-size:10px; }
+.pc-menu { position:relative; }
+.pc-pop {
+  position:absolute; top:calc(100% + 6px); left:0; z-index:400; min-width:250px; display:none;
+  background:var(--bg-card); border:1px solid var(--border-hi); border-radius:var(--radius); box-shadow:var(--shadow-lg); padding:8px;
+}
+.pc-pop.show { display:block; }
+.pc-ind-row { display:grid; grid-template-columns:18px 1fr auto auto; gap:6px; align-items:center; padding:5px 4px; font:10px var(--mono); color:var(--text); }
+.pc-ind-row input[type=number] { width:52px; padding:3px 6px; font-size:10px; }
+.pc-ind-row .sw { width:10px; height:3px; border-radius:2px; }
+.pc-body { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) 270px; gap:10px; }
+.pc-charts { position:relative; display:flex; flex-direction:column; min-height:0; background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; }
+.pc-charts:fullscreen { background:var(--bg); }
+.pc-main { flex:1; min-height:200px; position:relative; }
+.pc-subpane { position:relative; height:120px; border-top:1px solid var(--border); flex:0 0 auto; }
+.pc-subpane > div { position:absolute; inset:0; }
+.pc-pane-label { position:absolute; left:8px; top:4px; z-index:3; font:9px var(--mono); color:var(--text-dim); pointer-events:none; }
+.pc-legend { position:absolute; left:10px; top:8px; z-index:5; font:10px var(--mono); color:var(--text-dim); pointer-events:none; line-height:1.7; text-shadow:0 0 4px #000; }
+.pc-legend b { color:var(--cream); font-weight:600; }
+.pc-legend .lg-sym { font:14px var(--serif); color:var(--cream); margin-right:8px; }
+.pc-status { position:absolute; inset:0; display:none; align-items:center; justify-content:center; gap:10px; z-index:6; background:rgba(6,6,8,.65); font:11px var(--mono); color:var(--text-dim); }
+.pc-status.show { display:flex; }
+.pc-hint { position:absolute; right:70px; top:8px; z-index:5; font:9px var(--mono); color:var(--amber); background:var(--amber-dim); border:1px solid var(--amber); border-radius:3px; padding:3px 8px; display:none; }
+.pc-side { display:flex; flex-direction:column; gap:10px; min-height:0; overflow-y:auto; }
+.pc-watch-row { display:grid; grid-template-columns:1fr auto auto 16px; gap:8px; align-items:center; padding:7px 12px; border-bottom:1px solid var(--border); font:10px var(--mono); cursor:pointer; }
+.pc-watch-row:hover { background:var(--bg-hover); }
+.pc-watch-row.active { background:var(--green-glow); }
+.pc-watch-row .ws { color:var(--cream); font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pc-watch-row .wx { color:var(--text-muted); background:none; border:none; cursor:pointer; font-size:12px; }
+.pc-watch-row .wx:hover { color:var(--red); }
+.pc-stat { display:flex; justify-content:space-between; padding:5px 12px; font:10px var(--mono); border-bottom:1px solid var(--border); }
+.pc-stat span:first-child { color:var(--text-dim); }
+.pc-draw-row { display:flex; align-items:center; gap:6px; padding:6px 12px; border-bottom:1px solid var(--border); font:10px var(--mono); }
+.pc-draw-row span { flex:1; }
+.pc-draw-row button { background:none; border:1px solid var(--border-hi); color:var(--text-dim); border-radius:3px; font:9px var(--mono); padding:2px 6px; cursor:pointer; }
+.pc-draw-row button:hover { color:var(--text); border-color:var(--text-dim); }
+.pc-empty { padding:14px 12px; font:10px var(--mono); color:var(--text-muted); }
+@media (max-width:1100px) { .pc-body { grid-template-columns:1fr; } .pc-side { max-height:none; } .pc-shell { height:auto; } .pc-charts { height:620px; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pc-shell fade-in">
+  <div class="pc-toolbar">
+    <div class="sym-autocomplete pc-symbol">
+      <input id="pcSymbol" class="input" placeholder="Symbol (RELIANCE, AAPL, ^NSEI…)" autocomplete="off" aria-label="Symbol">
+      <div class="sym-dropdown" id="pcSymDropdown"></div>
+    </div>
+    <div class="pc-group" id="pcIntervals" role="group" aria-label="Interval">
+      <button data-iv="1m">1m</button><button data-iv="5m">5m</button><button data-iv="15m">15m</button>
+      <button data-iv="30m">30m</button><button data-iv="1h">1H</button><button data-iv="4h">4H</button>
+      <button data-iv="1d">1D</button><button data-iv="1wk">1W</button><button data-iv="1mo">1M</button>
+    </div>
+    <select id="pcType" class="input pc-select" aria-label="Chart type">
+      <option value="candles">Candles</option>
+      <option value="hollow">Hollow candles</option>
+      <option value="bars">Bars</option>
+      <option value="heikin">Heikin Ashi</option>
+      <option value="line">Line</option>
+      <option value="area">Area</option>
+    </select>
+    <div class="pc-menu">
+      <button class="pc-btn" id="pcIndBtn" aria-haspopup="true">Indicators ▾</button>
+      <div class="pc-pop" id="pcIndPop"></div>
+    </div>
+    <div class="pc-group" role="group" aria-label="Drawing tools">
+      <button data-tool="hline" title="Horizontal line: click a price">— Line</button>
+      <button data-tool="trend" title="Trend line: click two points">╱ Trend</button>
+      <button id="pcClearDraw" title="Remove drawings on this chart">Clear</button>
+    </div>
+    <div class="sym-autocomplete pc-compare">
+      <input id="pcCompare" class="input" placeholder="Compare…" autocomplete="off" aria-label="Compare symbol">
+      <div class="sym-dropdown" id="pcCmpDropdown"></div>
+    </div>
+    <button class="pc-btn" id="pcCmpClear" style="display:none;" title="Remove comparison">✕ <span id="pcCmpName"></span></button>
+    <button class="pc-btn" id="pcLog" title="Logarithmic price scale">LOG</button>
+    <button class="pc-btn" id="pcShot" title="Save chart image">PNG</button>
+    <button class="pc-btn" id="pcFull" title="Full screen">⤢</button>
+  </div>
+
+  <div class="pc-body">
+    <div class="pc-charts" id="pcCharts">
+      <div class="pc-legend" id="pcLegend"></div>
+      <div class="pc-hint" id="pcHint"></div>
+      <div id="pcMain" class="pc-main"></div>
+      <div id="pcRsiWrap" class="pc-subpane"><span class="pc-pane-label" id="pcRsiLabel">RSI 14</span><div id="pcRsi"></div></div>
+      <div id="pcMacdWrap" class="pc-subpane"><span class="pc-pane-label" id="pcMacdLabel">MACD 12 26 9</span><div id="pcMacd"></div></div>
+      <div class="pc-status" id="pcStatus"><span class="spinner"></span><span id="pcStatusText">Loading…</span></div>
+    </div>
+
+    <aside class="pc-side">
+      <div class="card">
+        <div class="card-header"><span class="card-title">Watchlist</span><span class="card-badge" id="pcWatchCount">0</span></div>
+        <div class="sym-autocomplete" style="padding:8px 10px;">
+          <input id="pcWatchAdd" class="input" placeholder="Add symbol…" autocomplete="off" style="padding:6px 10px;font-size:11px;">
+          <div class="sym-dropdown" id="pcWatchDropdown"></div>
+        </div>
+        <div id="pcWatch"></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">Details</span><a class="card-badge" id="pcResearchLink" href="/research">Research →</a></div>
+        <div id="pcDetails"><div class="pc-empty">--</div></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">Drawings & Alerts</span></div>
+        <div id="pcDrawings"><div class="pc-empty">Pick — Line or ╱ Trend, then click the chart.</div></div>
+      </div>
+    </aside>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='ta.js') }}"></script>
+<script>
+(() => {
+'use strict';
+const LWC = LightweightCharts;
+const INTRADAY = new Set(['1m', '5m', '15m', '30m', '1h', '4h']);
+const REFRESH_SEC = {'1m': 20, '5m': 30, '15m': 45, '30m': 60, '1h': 60, '4h': 120, '1d': 120, '1wk': 600, '1mo': 1800};
+const IND_DEFS = [
+  {key: 'ema1', label: 'EMA', type: 'ema', color: '#E8A317', params: {n: 20}},
+  {key: 'ema2', label: 'EMA', type: 'ema', color: '#4A90D9', params: {n: 50}},
+  {key: 'sma1', label: 'SMA', type: 'sma', color: '#8B5CF6', params: {n: 200}},
+  {key: 'bb', label: 'Bollinger', type: 'bb', color: '#7a8aa0', params: {n: 20, mult: 2}},
+  {key: 'vwap', label: 'VWAP (intraday)', type: 'vwap', color: '#F5F0E8', params: {}},
+  {key: 'st', label: 'SuperTrend', type: 'st', color: '#3DA06A', params: {n: 10, mult: 3}},
+  {key: 'vol', label: 'Volume', type: 'vol', color: '#555560', params: {}},
+  {key: 'rsi', label: 'RSI pane', type: 'rsi', color: '#8B5CF6', params: {n: 14}},
+  {key: 'macd', label: 'MACD pane', type: 'macd', color: '#4A90D9', params: {fast: 12, slow: 26, signal: 9}},
+];
+const DEFAULT_ON = {ema1: true, vol: true, rsi: true};
+const DEFAULT_WATCH = ['^NSEI', 'RELIANCE', 'HDFCBANK', 'INFY', 'TCS', 'BTC-USD', 'AAPL'];
+
+function loadPrefs() {
+  try { return JSON.parse(localStorage.getItem('jtc_pc_prefs')) || {}; } catch (_) { return {}; }
+}
+function savePrefs() {
+  try {
+    localStorage.setItem('jtc_pc_prefs', JSON.stringify({
+      symbol: S.symbol, interval: S.interval, type: S.type, log: S.log, watch: S.watch,
+      ind: Object.fromEntries(IND_DEFS.map(d => [d.key, {on: S.ind[d.key].on, params: S.ind[d.key].params}])),
+    }));
+  } catch (_) {}
+}
+
+const prefs = loadPrefs();
+const url = new URLSearchParams(location.search);
+const S = {
+  symbol: (url.get('symbol') || prefs.symbol || 'RELIANCE').toUpperCase(),
+  interval: url.get('interval') || prefs.interval || '1d',
+  type: prefs.type || 'candles',
+  log: !!prefs.log,
+  watch: Array.isArray(prefs.watch) && prefs.watch.length ? prefs.watch : DEFAULT_WATCH.slice(),
+  ind: {},
+  bars: [], byTime: new Map(), compare: null, tool: null, pending: null, loadSeq: 0,
+};
+IND_DEFS.forEach(d => {
+  const saved = (prefs.ind || {})[d.key] || {};
+  S.ind[d.key] = {on: saved.on ?? !!DEFAULT_ON[d.key], params: Object.assign({}, d.params, saved.params || {})};
+});
+
+// ── Charts ──────────────────────────────────────────────
+const pane = (id, timeScale) => newChart(document.getElementById(id), {
+  crosshair: {mode: LWC.CrosshairMode.Normal}, rightPriceScale: {minimumWidth: 72}, timeScale,
+});
+const main = pane('pcMain', {rightOffset: 6});
+const rsiChart = pane('pcRsi', {visible: false});
+const macdChart = pane('pcMacd', {visible: false});
+const charts = [main, rsiChart, macdChart];
+
+let priceSeries = null;
+const volSeries = main.addHistogramSeries({priceScaleId: 'vol', priceFormat: {type: 'volume'}, lastValueVisible: false, priceLineVisible: false});
+main.priceScale('vol').applyOptions({scaleMargins: {top: 0.82, bottom: 0}});
+const overlays = {};   // key -> [series]
+const rsiSeries = rsiChart.addLineSeries({color: '#8B5CF6', lineWidth: 1.5, priceLineVisible: false});
+rsiSeries.createPriceLine({price: 70, color: 'rgba(220,53,69,.5)', lineStyle: LWC.LineStyle.Dashed, lineWidth: 1, axisLabelVisible: false});
+rsiSeries.createPriceLine({price: 30, color: 'rgba(46,125,80,.6)', lineStyle: LWC.LineStyle.Dashed, lineWidth: 1, axisLabelVisible: false});
+const macdHist = macdChart.addHistogramSeries({priceLineVisible: false, lastValueVisible: false});
+const macdLine = macdChart.addLineSeries({color: '#4A90D9', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false});
+const macdSignal = macdChart.addLineSeries({color: '#E8A317', lineWidth: 1, priceLineVisible: false, lastValueVisible: false});
+let compareSeries = null;
+
+// Keep every pane on the same bars: scroll/zoom one, the others follow.
+let syncing = false;
+charts.forEach(src => src.timeScale().subscribeVisibleLogicalRangeChange(range => {
+  if (syncing || !range) return;
+  syncing = true;
+  charts.forEach(dst => { if (dst !== src) dst.timeScale().setVisibleLogicalRange(range); });
+  syncing = false;
+}));
+
+function precisionFor(price) {
+  const a = Math.abs(price || 0);
+  return a >= 1 || !a ? 2 : a >= 0.01 ? 4 : Math.min(12, 3 - Math.floor(Math.log10(a)));
+}
+
+function makePriceSeries(type, precision) {
+  const pf = {type: 'price', precision, minMove: 1 / 10 ** precision};
+  const up = '#2E7D50', upHi = '#3DA06A', dn = '#DC3545';
+  if (type === 'line') return main.addLineSeries({color: '#F5F0E8', lineWidth: 2, priceFormat: pf});
+  if (type === 'area') return main.addAreaSeries({lineColor: upHi, topColor: 'rgba(46,125,80,.35)', bottomColor: 'rgba(46,125,80,.02)', lineWidth: 2, priceFormat: pf});
+  if (type === 'bars') return main.addBarSeries({upColor: upHi, downColor: dn, priceFormat: pf});
+  const hollow = type === 'hollow';
+  return main.addCandlestickSeries({
+    upColor: hollow ? 'rgba(0,0,0,0)' : up, downColor: dn,
+    borderUpColor: upHi, borderDownColor: dn, wickUpColor: upHi, wickDownColor: dn, priceFormat: pf,
+  });
+}
+
+const closes = () => S.bars.map(b => b.close);
+const line = (vals) => S.bars.map((b, i) => vals[i] === null || vals[i] === undefined ? {time: b.time} : {time: b.time, value: vals[i]});
+
+function setOverlay(key, defs) {
+  // defs: [{values, color, width, style}]
+  (overlays[key] || []).forEach(s => main.removeSeries(s));
+  overlays[key] = defs.map(d => {
+    const s = main.addLineSeries({color: d.color, lineWidth: d.width || 1.5, lineStyle: d.style || 0,
+      priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false});
+    s.setData(line(d.values));
+    return s;
+  });
+}
+
+function renderIndicators() {
+  const c = closes();
+  IND_DEFS.forEach(def => {
+    const st = S.ind[def.key], p = st.params;
+    if (['rsi', 'macd', 'vol'].includes(def.type)) return;
+    if (!st.on || !S.bars.length || (def.type === 'vwap' && !INTRADAY.has(S.interval))) {
+      (overlays[def.key] || []).forEach(s => main.removeSeries(s));
+      overlays[def.key] = [];
+      return;
+    }
+    if (def.type === 'ema') setOverlay(def.key, [{values: TA.ema(c, +p.n), color: def.color}]);
+    else if (def.type === 'sma') setOverlay(def.key, [{values: TA.sma(c, +p.n), color: def.color}]);
+    else if (def.type === 'vwap') setOverlay(def.key, [{values: TA.vwap(S.bars), color: def.color, style: 2}]);
+    else if (def.type === 'bb') {
+      const bb = TA.bollinger(c, +p.n, +p.mult);
+      setOverlay(def.key, [{values: bb.upper, color: def.color, width: 1}, {values: bb.middle, color: def.color, width: 1, style: 2}, {values: bb.lower, color: def.color, width: 1}]);
+    } else if (def.type === 'st') {
+      const s = TA.supertrend(S.bars, +p.n, +p.mult);
+      setOverlay(def.key, [
+        {values: s.value.map((v, i) => s.dir[i] === 1 ? v : null), color: '#3DA06A', width: 2},
+        {values: s.value.map((v, i) => s.dir[i] === -1 ? v : null), color: '#DC3545', width: 2},
+      ]);
+    }
+  });
+
+  volSeries.setData(S.ind.vol.on ? S.bars.map(b => ({time: b.time, value: b.volume || 0,
+    color: b.close >= b.open ? 'rgba(46,125,80,.45)' : 'rgba(220,53,69,.45)'})) : []);
+
+  const rsiOn = S.ind.rsi.on, macdOn = S.ind.macd.on;
+  document.getElementById('pcRsiWrap').style.display = rsiOn ? '' : 'none';
+  document.getElementById('pcMacdWrap').style.display = macdOn ? '' : 'none';
+  if (rsiOn) {
+    rsiSeries.setData(line(TA.rsi(c, +S.ind.rsi.params.n)));
+    document.getElementById('pcRsiLabel').textContent = `RSI ${S.ind.rsi.params.n}`;
+  }
+  if (macdOn) {
+    const p = S.ind.macd.params, m = TA.macd(c, +p.fast, +p.slow, +p.signal);
+    macdHist.setData(S.bars.map((b, i) => m.hist[i] === null ? {time: b.time} :
+      {time: b.time, value: m.hist[i], color: m.hist[i] >= 0 ? 'rgba(46,125,80,.7)' : 'rgba(220,53,69,.7)'}));
+    macdLine.setData(line(m.macd));
+    macdSignal.setData(line(m.signal));
+    document.getElementById('pcMacdLabel').textContent = `MACD ${p.fast} ${p.slow} ${p.signal}`;
+  }
+}
+
+function priceData() {
+  const bars = S.type === 'heikin' ? TA.heikinAshi(S.bars) : S.bars;
+  if (S.type === 'line' || S.type === 'area') return bars.map(b => ({time: b.time, value: b.close}));
+  return bars.map(b => ({time: b.time, open: b.open, high: b.high, low: b.low, close: b.close}));
+}
+
+function renderPrice(fit, prevLen) {
+  const last = S.bars.length ? S.bars[S.bars.length - 1].close : 0;
+  const precision = precisionFor(last);
+  let range = fit ? null : main.timeScale().getVisibleLogicalRange();
+  // Viewing the latest bar: follow new bars like a live chart does.
+  if (range && prevLen && range.to >= prevLen - 2 && S.bars.length > prevLen) {
+    const added = S.bars.length - prevLen;
+    range = {from: range.from + added, to: range.to + added};
+  }
+  if (priceSeries) main.removeSeries(priceSeries);
+  priceSeries = makePriceSeries(S.type, precision);
+  priceSeries.setData(priceData());
+  restoreDrawings();
+  renderIndicators();
+  main.applyOptions({timeScale: {timeVisible: INTRADAY.has(S.interval), secondsVisible: false}});
+  main.priceScale('right').applyOptions({mode: S.compare ? 2 : (S.log ? 1 : 0)});
+  if (fit) main.timeScale().fitContent();
+  else if (range) main.timeScale().setVisibleLogicalRange(range);
+  updateLegend(null);
+  renderDetails();
+}
+
+// ── Legend (TradingView-style OHLC readout) ─────────────
+function updateLegend(time) {
+  const el = document.getElementById('pcLegend');
+  if (!S.bars.length) { el.innerHTML = `<span class="lg-sym">${S.symbol}</span>`; return; }
+  const idx = time != null && S.byTime.has(time) ? S.byTime.get(time) : S.bars.length - 1;
+  const b = S.bars[idx], prev = idx > 0 ? S.bars[idx - 1].close : b.open;
+  const chg = b.close - prev, pct = prev ? chg / prev * 100 : 0;
+  const cls = chg >= 0 ? 'c-green' : 'c-red';
+  const c = closes();
+  const parts = [];
+  IND_DEFS.forEach(d => {
+    const st = S.ind[d.key];
+    if (!st.on || !['ema', 'sma'].includes(d.type)) return;
+    const v = (d.type === 'ema' ? TA.ema(c, +st.params.n) : TA.sma(c, +st.params.n))[idx];
+    if (v != null) parts.push(`<span style="color:${d.color}">${d.label} ${st.params.n} ${fmtPrice(v)}</span>`);
+  });
+  el.innerHTML = `<div><span class="lg-sym">${htmlEsc(S.symbol)}</span>${S.interval.toUpperCase()} · ${S.market || ''}</div>
+    <div>O <b>${fmtPrice(b.open)}</b> H <b>${fmtPrice(b.high)}</b> L <b>${fmtPrice(b.low)}</b> C <b class="${cls}">${fmtPrice(b.close)}</b>
+    <span class="${cls}">${chg >= 0 ? '+' : ''}${fmtPrice(chg)} (${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%)</span>
+    ${b.volume ? ` Vol <b>${fmtVol(b.volume)}</b>` : ''}</div>
+    <div>${parts.join(' &nbsp; ')}</div>`;
+}
+
+main.subscribeCrosshairMove(param => {
+  updateLegend(param && param.time != null ? param.time : null);
+  if (param && param.time != null && typeof rsiChart.setCrosshairPosition === 'function') {
+    const i = S.byTime.get(param.time);
+    if (i != null) {
+      const r = TA.rsi(closes(), +S.ind.rsi.params.n)[i];
+      if (S.ind.rsi.on && r != null) rsiChart.setCrosshairPosition(r, param.time, rsiSeries);
+    }
+  } else if (typeof rsiChart.clearCrosshairPosition === 'function') {
+    rsiChart.clearCrosshairPosition();
+  }
+});
+
+function fmtVol(v) {
+  if (v >= 1e9) return (v / 1e9).toFixed(2) + 'B';
+  if (v >= 1e6) return (v / 1e6).toFixed(2) + 'M';
+  if (v >= 1e3) return (v / 1e3).toFixed(1) + 'K';
+  return Math.round(v).toString();
+}
+function htmlEsc(s) { const n = document.createElement('span'); n.textContent = s == null ? '' : String(s); return n.innerHTML; }
+
+// ── Details panel ───────────────────────────────────────
+function renderDetails() {
+  const el = document.getElementById('pcDetails');
+  document.getElementById('pcResearchLink').href = '/research?symbol=' + encodeURIComponent(S.symbol);
+  if (!S.bars.length) { el.innerHTML = '<div class="pc-empty">No data</div>'; return; }
+  const b = S.bars[S.bars.length - 1], prev = S.bars.length > 1 ? S.bars[S.bars.length - 2].close : b.open;
+  const hi = Math.max(...S.bars.map(x => x.high)), lo = Math.min(...S.bars.map(x => x.low));
+  const vols = S.bars.slice(-21, -1).map(x => x.volume || 0);
+  const avgVol = vols.length ? vols.reduce((a, v) => a + v, 0) / vols.length : 0;
+  const r = TA.rsi(closes(), 14);
+  const rows = [
+    ['Last', fmtPrice(b.close)],
+    ['Change', `<span class="${pnlClass(b.close - prev)}">${b.close - prev >= 0 ? '+' : ''}${fmtPrice(b.close - prev)} (${((b.close / prev - 1) * 100).toFixed(2)}%)</span>`],
+    ['Bar range', `${fmtPrice(b.low)} – ${fmtPrice(b.high)}`],
+    ['Period high', fmtPrice(hi)],
+    ['Period low', fmtPrice(lo)],
+    ['Volume vs 20-bar avg', avgVol ? (b.volume / avgVol).toFixed(2) + '×' : '--'],
+    ['RSI 14', r[r.length - 1] != null ? r[r.length - 1].toFixed(1) : '--'],
+    ['Bars loaded', S.bars.length],
+  ];
+  el.innerHTML = rows.map(([k, v]) => `<div class="pc-stat"><span>${k}</span><span>${v}</span></div>`).join('');
+}
+
+// ── Data loading ────────────────────────────────────────
+function status(text) {
+  const el = document.getElementById('pcStatus');
+  el.classList.toggle('show', !!text);
+  document.getElementById('pcStatusText').textContent = text || '';
+}
+
+async function load(fit = true) {
+  const seq = ++S.loadSeq;
+  if (fit) status('Loading ' + S.symbol + '…');
+  const d = await fetchJSON(`/api/chart/${encodeURIComponent(S.symbol)}?interval=${S.interval}`);
+  if (seq !== S.loadSeq) return;  // a newer symbol/interval request won
+  if (!d || d.error || !d.bars || !d.bars.length) {
+    status(d && d.error ? d.error : 'No data for ' + S.symbol);
+    return;
+  }
+  status('');
+  const prevLen = S.bars.length;
+  S.bars = d.bars;
+  S.market = d.market;
+  S.byTime = new Map(S.bars.map((b, i) => [b.time, i]));
+  renderPrice(fit, prevLen);
+  if (S.compare) loadCompare(S.compare, false);
+}
+
+async function loadCompare(sym, announce = true) {
+  const d = await fetchJSON(`/api/chart/${encodeURIComponent(sym)}?interval=${S.interval}`);
+  if (!d || d.error || !d.bars) { if (announce) alertInline('No data for ' + sym); return; }
+  S.compare = sym;
+  if (!compareSeries) compareSeries = main.addLineSeries({color: '#4A90D9', lineWidth: 2, priceLineVisible: false, title: sym});
+  compareSeries.applyOptions({title: sym});
+  // Plot only on bars the main symbol also has so the time axis stays clean.
+  compareSeries.setData(d.bars.filter(b => S.byTime.has(b.time)).map(b => ({time: b.time, value: b.close})));
+  main.priceScale('right').applyOptions({mode: 2});
+  document.getElementById('pcCmpClear').style.display = '';
+  document.getElementById('pcCmpName').textContent = sym;
+}
+
+function clearCompare() {
+  if (compareSeries) { main.removeSeries(compareSeries); compareSeries = null; }
+  S.compare = null;
+  main.priceScale('right').applyOptions({mode: S.log ? 1 : 0});
+  document.getElementById('pcCmpClear').style.display = 'none';
+}
+
+function alertInline(msg) {
+  const h = document.getElementById('pcHint');
+  h.textContent = msg; h.style.display = 'block';
+  clearTimeout(alertInline.t); alertInline.t = setTimeout(() => { h.style.display = S.tool ? 'block' : 'none'; setToolHint(); }, 2500);
+}
+
+// ── Drawings ────────────────────────────────────────────
+const drawKey = () => `jtc_pc_draw_${S.symbol}_${S.interval}`;
+const hlineKey = () => `jtc_pc_hline_${S.symbol}`;
+let hlineObjs = [], trendObjs = [];
+
+function readJSON(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (_) { return fallback; } }
+function writeJSON(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) {} }
+
+function restoreDrawings() {
+  hlineObjs = [];
+  trendObjs.forEach(o => main.removeSeries(o.series));
+  trendObjs = [];
+  readJSON(hlineKey(), []).forEach(p => drawHLine(p, false));
+  readJSON(drawKey(), []).forEach(t => drawTrend(t, false));
+  renderDrawingList();
+}
+
+function drawHLine(price, persist = true) {
+  const pl = priceSeries.createPriceLine({price, color: '#E8A317', lineWidth: 1, lineStyle: LWC.LineStyle.Dashed, axisLabelVisible: true, title: ''});
+  hlineObjs.push({price, line: pl});
+  if (persist) { writeJSON(hlineKey(), hlineObjs.map(o => o.price)); renderDrawingList(); }
+}
+
+function drawTrend(t, persist = true) {
+  // t = [time1, price1, time2, price2]; snapped to bar times by the click handler
+  const pts = [{time: t[0], value: t[1]}, {time: t[2], value: t[3]}].sort((a, b) => a.time - b.time);
+  if (pts[0].time === pts[1].time || !S.byTime.has(pts[0].time) || !S.byTime.has(pts[1].time)) return;
+  const series = main.addLineSeries({color: '#F5F0E8', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false});
+  series.setData(pts);
+  trendObjs.push({t, series});
+  if (persist) { writeJSON(drawKey(), trendObjs.map(o => o.t)); renderDrawingList(); }
+}
+
+function removeHLine(i) {
+  priceSeries.removePriceLine(hlineObjs[i].line);
+  hlineObjs.splice(i, 1);
+  writeJSON(hlineKey(), hlineObjs.map(o => o.price));
+  renderDrawingList();
+}
+function removeTrend(i) {
+  main.removeSeries(trendObjs[i].series);
+  trendObjs.splice(i, 1);
+  writeJSON(drawKey(), trendObjs.map(o => o.t));
+  renderDrawingList();
+}
+
+function renderDrawingList() {
+  const el = document.getElementById('pcDrawings');
+  if (!hlineObjs.length && !trendObjs.length) {
+    el.innerHTML = '<div class="pc-empty">Pick — Line or ╱ Trend, then click the chart.</div>';
+    return;
+  }
+  el.innerHTML = hlineObjs.map((o, i) => `<div class="pc-draw-row"><span style="color:var(--amber)">— ${fmtPrice(o.price)}</span>
+      <button data-alert="${i}" title="Create a price alert at this level">Alert</button><button data-hl="${i}" title="Remove">✕</button></div>`).join('')
+    + trendObjs.map((o, i) => `<div class="pc-draw-row"><span>╱ ${fmtPrice(o.t[1])} → ${fmtPrice(o.t[3])}</span><button data-tr="${i}" title="Remove">✕</button></div>`).join('');
+}
+
+document.getElementById('pcDrawings').addEventListener('click', async e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.hl !== undefined) removeHLine(+b.dataset.hl);
+  else if (b.dataset.tr !== undefined) removeTrend(+b.dataset.tr);
+  else if (b.dataset.alert !== undefined) {
+    const price = hlineObjs[+b.dataset.alert].price;
+    const last = S.bars.length ? S.bars[S.bars.length - 1].close : price;
+    const condition = price >= last ? 'above' : 'below';
+    const r = await fetchJSON('/api/alerts/price', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({symbol: S.symbol, target_price: +price.toFixed(6), condition})});
+    alertInline(r && r.ok ? `Alert set: ${S.symbol} ${condition} ${fmtPrice(price)}` : (r && r.error) || 'Could not create alert');
+  }
+});
+
+function setToolHint() {
+  const h = document.getElementById('pcHint');
+  const text = S.tool === 'hline' ? 'Click a price to draw a line · Esc to cancel'
+    : S.tool === 'trend' ? (S.pending ? 'Click the second point' : 'Click the first point') + ' · Esc to cancel' : '';
+  h.textContent = text; h.style.display = text ? 'block' : 'none';
+  document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('active', b.dataset.tool === S.tool));
+}
+
+function setTool(tool) { S.tool = S.tool === tool ? null : tool; S.pending = null; setToolHint(); }
+
+document.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.tool) { S.tool = null; S.pending = null; setToolHint(); } });
+document.getElementById('pcClearDraw').addEventListener('click', () => {
+  hlineObjs.forEach(o => priceSeries.removePriceLine(o.line));
+  trendObjs.forEach(o => main.removeSeries(o.series));
+  hlineObjs = []; trendObjs = [];
+  writeJSON(hlineKey(), []); writeJSON(drawKey(), []);
+  renderDrawingList();
+});
+
+main.subscribeClick(param => {
+  if (!S.tool || !param || !param.point || !priceSeries) return;
+  const price = priceSeries.coordinateToPrice(param.point.y);
+  if (price == null) return;
+  if (S.tool === 'hline') { drawHLine(price); S.tool = null; setToolHint(); return; }
+  if (param.time == null) return;
+  if (!S.pending) { S.pending = {time: param.time, price}; setToolHint(); return; }
+  drawTrend([S.pending.time, S.pending.price, param.time, price]);
+  S.pending = null; S.tool = null; setToolHint();
+});
+
+// ── Toolbar ─────────────────────────────────────────────
+function setSymbol(sym) {
+  sym = (sym || '').trim().toUpperCase();
+  if (!sym) return;
+  S.symbol = sym;
+  // The shared autocomplete clears the input after this callback returns.
+  setTimeout(() => { document.getElementById('pcSymbol').value = sym; }, 0);
+  history.replaceState(null, '', `/chart?symbol=${encodeURIComponent(sym)}&interval=${S.interval}`);
+  savePrefs(); renderWatch(); load(true);
+}
+
+function setIntervalTf(iv) {
+  S.interval = iv;
+  document.querySelectorAll('#pcIntervals button').forEach(b => b.classList.toggle('active', b.dataset.iv === iv));
+  history.replaceState(null, '', `/chart?symbol=${encodeURIComponent(S.symbol)}&interval=${iv}`);
+  savePrefs(); load(true); scheduleRefresh();
+}
+
+document.querySelectorAll('#pcIntervals button').forEach(b => b.addEventListener('click', () => setIntervalTf(b.dataset.iv)));
+const typeSel = document.getElementById('pcType');
+typeSel.value = S.type;
+typeSel.addEventListener('change', () => { S.type = typeSel.value; savePrefs(); renderPrice(false); });
+
+const logBtn = document.getElementById('pcLog');
+logBtn.classList.toggle('active', S.log);
+logBtn.addEventListener('click', () => {
+  S.log = !S.log; logBtn.classList.toggle('active', S.log); savePrefs();
+  if (!S.compare) main.priceScale('right').applyOptions({mode: S.log ? 1 : 0});
+});
+
+document.getElementById('pcShot').addEventListener('click', () => {
+  const canvas = main.takeScreenshot();
+  const a = document.createElement('a');
+  a.href = canvas.toDataURL('image/png');
+  a.download = `${S.symbol}_${S.interval}.png`;
+  a.click();
+});
+document.getElementById('pcFull').addEventListener('click', () => {
+  const el = document.getElementById('pcCharts');
+  if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen();
+});
+document.getElementById('pcCmpClear').addEventListener('click', clearCompare);
+
+// Indicators popover
+const pop = document.getElementById('pcIndPop');
+function renderIndPop() {
+  pop.innerHTML = IND_DEFS.map(d => {
+    const st = S.ind[d.key];
+    const params = Object.entries(st.params).map(([k, v]) =>
+      `<input class="input" type="number" min="1" max="400" step="${k === 'mult' ? '0.1' : '1'}" data-k="${d.key}" data-p="${k}" value="${v}" title="${k}">`).join('');
+    return `<label class="pc-ind-row"><input type="checkbox" data-k="${d.key}" ${st.on ? 'checked' : ''}>
+      <span>${d.label}</span><span style="display:flex;gap:4px;">${params}</span><span class="sw" style="background:${d.color}"></span></label>`;
+  }).join('');
+}
+renderIndPop();
+document.getElementById('pcIndBtn').addEventListener('click', e => { e.stopPropagation(); pop.classList.toggle('show'); });
+document.addEventListener('click', e => { if (!e.target.closest('.pc-menu')) pop.classList.remove('show'); });
+pop.addEventListener('change', e => {
+  const k = e.target.dataset.k;
+  if (!k) return;
+  if (e.target.type === 'checkbox') S.ind[k].on = e.target.checked;
+  else {
+    const v = parseFloat(e.target.value);
+    if (!Number.isFinite(v) || v <= 0) return;
+    S.ind[k].params[e.target.dataset.p] = v;
+  }
+  savePrefs(); renderIndicators(); updateLegend(null);
+});
+
+// ── Watchlist ───────────────────────────────────────────
+let quotes = {};
+function renderWatch() {
+  document.getElementById('pcWatchCount').textContent = S.watch.length;
+  document.getElementById('pcWatch').innerHTML = S.watch.map(sym => {
+    const q = quotes[sym] || {};
+    const cls = (q.change_pct || 0) >= 0 ? 'c-green' : 'c-red';
+    return `<div class="pc-watch-row ${sym === S.symbol ? 'active' : ''}" data-sym="${htmlEsc(sym)}">
+      <span class="ws">${htmlEsc(sym)}</span>
+      <span>${q.price != null ? fmtPrice(q.price) : '--'}</span>
+      <span class="${cls}">${q.change_pct != null ? (q.change_pct >= 0 ? '+' : '') + q.change_pct.toFixed(2) + '%' : ''}</span>
+      <button class="wx" data-rm="${htmlEsc(sym)}" title="Remove">×</button></div>`;
+  }).join('') || '<div class="pc-empty">Add symbols to watch.</div>';
+}
+document.getElementById('pcWatch').addEventListener('click', e => {
+  const rm = e.target.closest('[data-rm]');
+  if (rm) { S.watch = S.watch.filter(s => s !== rm.dataset.rm); savePrefs(); renderWatch(); return; }
+  const row = e.target.closest('[data-sym]');
+  if (row) setSymbol(row.dataset.sym);
+});
+async function refreshQuotes() {
+  if (!S.watch.length) return;
+  const rows = await fetchJSON('/api/quotes?symbols=' + encodeURIComponent(S.watch.join(',')));
+  if (Array.isArray(rows)) { rows.forEach(r => { quotes[r.symbol] = r; }); renderWatch(); }
+}
+function addWatch(sym) {
+  sym = (sym || '').trim().toUpperCase();
+  if (sym && !S.watch.includes(sym) && S.watch.length < 20) { S.watch.push(sym); savePrefs(); renderWatch(); refreshQuotes(); }
+}
+
+initSymbolAutocomplete('pcSymbol', 'pcSymDropdown', setSymbol);
+initSymbolAutocomplete('pcCompare', 'pcCmpDropdown', sym => { loadCompare(sym); document.getElementById('pcCompare').value = ''; });
+initSymbolAutocomplete('pcWatchAdd', 'pcWatchDropdown', addWatch);
+
+// ── Live refresh ────────────────────────────────────────
+let stopRefresh = () => {};
+function scheduleRefresh() {
+  stopRefresh();
+  stopRefresh = poll(() => load(false), REFRESH_SEC[S.interval] || 60);
+}
+
+document.getElementById('pcSymbol').value = S.symbol;
+document.querySelectorAll('#pcIntervals button').forEach(b => b.classList.toggle('active', b.dataset.iv === S.interval));
+renderWatch();
+load(true);
+scheduleRefresh();
+refreshQuotes();
+poll(refreshQuotes, 30);
+})();
+</script>
+{% endblock %}

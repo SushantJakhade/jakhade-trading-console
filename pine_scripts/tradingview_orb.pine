@@ -1,0 +1,89 @@
+// ═══════════════════════════════════════════════════════════
+// OPENING RANGE BREAKOUT (ORB) INDICATOR
+// For TradingView Free Plan — visual confirmation tool
+// Matches the ORB strategy in strategies.py
+// ═══════════════════════════════════════════════════════════
+//@version=5
+indicator("ORB Breakout [AlgoSync]", overlay=true, max_boxes_count=50, max_labels_count=50)
+
+// ── Inputs ──
+orbMinutes    = input.int(15, "ORB Period (minutes)", minval=5, step=5)
+bufferPct     = input.float(0.1, "Buffer %", minval=0, step=0.05) / 100
+rvolThreshold = input.float(1.2, "RVOL Threshold", minval=0.5, step=0.1)
+rvolPeriod    = input.int(20, "RVOL Lookback", minval=5)
+maxEntryMin   = input.int(120, "Max Entry Time (min after open)", minval=30)
+showBox       = input.bool(true, "Show ORB Range Box")
+showLabels    = input.bool(true, "Show Signal Labels")
+
+// ── Session Detection ──
+isNewSession  = ta.change(time("D")) != 0
+mktOpenHour   = 9
+mktOpenMin    = 15
+
+// ── Calculate minutes since market open ──
+minutesSinceOpen = (hour - mktOpenHour) * 60 + (minute - mktOpenMin)
+
+// ── ORB Range ──
+var float orbHigh = na
+var float orbLow  = na
+var bool  orbSet  = false
+var bool  traded  = false
+
+if isNewSession
+    orbHigh := high
+    orbLow  := low
+    orbSet  := false
+    traded  := false
+else if minutesSinceOpen < orbMinutes
+    orbHigh := math.max(nz(orbHigh, high), high)
+    orbLow  := math.min(nz(orbLow, low), low)
+else if not orbSet
+    orbSet  := true
+
+// ── Draw ORB Box ──
+var box orbBox = na
+if isNewSession and showBox
+    orbBox := box.new(bar_index, na, bar_index, na,
+                      bgcolor=color.new(#6366f1, 90),
+                      border_color=color.new(#6366f1, 50),
+                      border_width=1)
+
+if not na(orbBox) and orbSet
+    box.set_top(orbBox, orbHigh)
+    box.set_bottom(orbBox, orbLow)
+    box.set_right(orbBox, bar_index)
+
+// ── RVOL ──
+avgVol = ta.sma(volume, rvolPeriod)
+rvol   = avgVol > 0 ? volume / avgVol : 1.0
+
+// ── Breakout Detection ──
+buffer = close * bufferPct
+
+breakoutUp   = orbSet and not traded and close > orbHigh + buffer and rvol >= rvolThreshold and minutesSinceOpen <= maxEntryMin
+breakoutDown = orbSet and not traded and close < orbLow  - buffer and rvol >= rvolThreshold and minutesSinceOpen <= maxEntryMin
+
+if breakoutUp
+    traded := true
+if breakoutDown
+    traded := true
+
+// ── Plots ──
+plot(orbSet ? orbHigh : na, "ORB High", color=color.new(#22c55e, 30), linewidth=2, style=plot.style_stepline)
+plot(orbSet ? orbLow  : na, "ORB Low",  color=color.new(#ef4444, 30), linewidth=2, style=plot.style_stepline)
+
+// ── Breakout Arrows ──
+plotshape(breakoutUp,   title="Long",  location=location.belowbar, style=shape.triangleup,   color=#22c55e, size=size.small)
+plotshape(breakoutDown, title="Short", location=location.abovebar, style=shape.triangledown, color=#ef4444, size=size.small)
+
+// ── Labels ──
+if showLabels and breakoutUp
+    label.new(bar_index, low, "ORB ▲\nRVOL " + str.tostring(rvol, "#.#"),
+              color=color.new(#22c55e, 20), textcolor=color.white, style=label.style_label_up, size=size.small)
+
+if showLabels and breakoutDown
+    label.new(bar_index, high, "ORB ▼\nRVOL " + str.tostring(rvol, "#.#"),
+              color=color.new(#ef4444, 20), textcolor=color.white, style=label.style_label_down, size=size.small)
+
+// ── RVOL bar colors ──
+barcolor(breakoutUp ? #22c55e : breakoutDown ? #ef4444 : na)

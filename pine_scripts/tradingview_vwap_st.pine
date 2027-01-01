@@ -1,0 +1,73 @@
+// ═══════════════════════════════════════════════════════════
+// VWAP + SUPERTREND CONFLUENCE INDICATOR
+// For TradingView Free Plan — visual confirmation tool
+// Matches the VWAP+SuperTrend strategy in strategies.py
+// ═══════════════════════════════════════════════════════════
+//@version=5
+indicator("VWAP+SuperTrend [AlgoSync]", overlay=true, max_labels_count=50)
+
+// ── Inputs ──
+stPeriod     = input.int(10, "SuperTrend Period", minval=1)
+stMultiplier = input.float(3.0, "SuperTrend Multiplier", minval=0.5, step=0.1)
+rsiLen       = input.int(14, "RSI Length", minval=2)
+rsiBuyMin    = input.int(45, "RSI Buy Min")
+rsiBuyMax    = input.int(70, "RSI Buy Max")
+rsiSellMin   = input.int(30, "RSI Sell Min")
+rsiSellMax   = input.int(55, "RSI Sell Max")
+vwapDevPct   = input.float(0.3, "VWAP Deviation %", minval=0, step=0.1) / 100
+showLabels   = input.bool(true, "Show Signal Labels")
+
+// ── VWAP ──
+vwapValue = ta.vwap(hlc3)
+plot(vwapValue, "VWAP", color=color.new(#f59e0b, 20), linewidth=2)
+
+// Upper/Lower bands
+vwapUpper = vwapValue * (1 + vwapDevPct * 3)
+vwapLower = vwapValue * (1 - vwapDevPct * 3)
+p1 = plot(vwapUpper, "VWAP Upper", color=color.new(#f59e0b, 80))
+p2 = plot(vwapLower, "VWAP Lower", color=color.new(#f59e0b, 80))
+fill(p1, p2, color=color.new(#f59e0b, 95))
+
+// ── SuperTrend ──
+[stLine, stDir] = ta.supertrend(stMultiplier, stPeriod)
+
+stColorUp   = color.new(#22c55e, 20)
+stColorDown = color.new(#ef4444, 20)
+stColor     = stDir < 0 ? stColorUp : stColorDown
+
+plot(stLine, "SuperTrend", color=stColor, linewidth=2, style=plot.style_stepline)
+
+// ── RSI ──
+rsiVal = ta.rsi(close, rsiLen)
+
+// ── Price vs VWAP ──
+priceVsVwap = (close - vwapValue) / vwapValue
+
+// ── Confluence Signals ──
+// SuperTrend direction: -1 = bullish, 1 = bearish (TradingView convention)
+stFlippedBull = stDir < 0 and stDir[1] > 0
+stFlippedBear = stDir > 0 and stDir[1] < 0
+
+longSignal  = close > vwapValue and priceVsVwap > vwapDevPct and stFlippedBull and rsiVal > rsiBuyMin and rsiVal < rsiBuyMax
+shortSignal = close < vwapValue and priceVsVwap < -vwapDevPct and stFlippedBear and rsiVal > rsiSellMin and rsiVal < rsiSellMax
+
+// ── Plots ──
+plotshape(longSignal,  title="Long",  location=location.belowbar, style=shape.diamond, color=#22c55e, size=size.small)
+plotshape(shortSignal, title="Short", location=location.abovebar, style=shape.diamond, color=#ef4444, size=size.small)
+
+// ── Labels ──
+if showLabels and longSignal
+    label.new(bar_index, low,
+              "VWAP+ST ▲\nRSI " + str.tostring(rsiVal, "#") + "\nVWAP " + str.tostring(vwapValue, "#.00"),
+              color=color.new(#22c55e, 10), textcolor=color.white, style=label.style_label_up, size=size.small)
+
+if showLabels and shortSignal
+    label.new(bar_index, high,
+              "VWAP+ST ▼\nRSI " + str.tostring(rsiVal, "#") + "\nVWAP " + str.tostring(vwapValue, "#.00"),
+              color=color.new(#ef4444, 10), textcolor=color.white, style=label.style_label_down, size=size.small)
+
+// ── Background highlight ──
+bgcolor(longSignal ? color.new(#22c55e, 92) : shortSignal ? color.new(#ef4444, 92) : na)
+
+// ── Bar coloring by SuperTrend ──
+barcolor(stDir < 0 ? color.new(#22c55e, 50) : color.new(#ef4444, 50))
